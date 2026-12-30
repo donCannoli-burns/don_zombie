@@ -1,9 +1,9 @@
-// Don Zombie 1.0 | generated companion for loathers/autoscend
+// Don Zombie 1.1 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
 since r29310; // eat: expose Base modifiers to numeric_modifier
 
 /***
@@ -16,6 +16,7 @@ since r29310; // eat: expose Base modifiers to numeric_modifier
 
 import <autoscend/autoscend_header.ash>
 import <donz/dz_core.ash>
+import <donz/dz_ml.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_tests.ash>
 import <donz/dz_combat.ash>		//this file contains its own header. so it needs to be imported early
@@ -24,7 +25,7 @@ import <autoscend/autoscend_migration.ash>
 import <donz/dz_acquire.ash>
 import <autoscend/auto_adventure.ash>
 import <autoscend/auto_bedtime.ash>
-import <autoscend/auto_buff.ash>
+import <donz/dz_buff.ash>
 import <autoscend/auto_consume.ash>
 import <autoscend/auto_craft.ash>
 import <autoscend/auto_equipment.ash>
@@ -2313,6 +2314,10 @@ void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "ml" && count(args) <= 2) {
+        dz_bath_config(count(args) == 2 ? to_lower_case(args[1]) : "");
+        return;
+    }
     string goal = count(args) > 1 ? dz_class_name(to_lower_case(args[1])) : "";
     if (count(args) > 2 || (count(args) == 2 && (goal == "" || (cmd != "run" && cmd != "finish")))) {
         dz_help();

@@ -175,6 +175,10 @@ void dz_finish(string goal) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "ml" && count(args) <= 2) {
+        dz_bath_config(count(args) == 2 ? to_lower_case(args[1]) : "");
+        return;
+    }
     string goal = count(args) > 1 ? dz_class_name(to_lower_case(args[1])) : "";
     if (count(args) > 2 || (count(args) == 2 && (goal == "" || (cmd != "run" && cmd != "finish")))) {
         dz_help();
@@ -219,6 +223,142 @@ void dz_finish(string goal) {
         return;
     default: dz_help(); return;
     }
+}
+""",
+'dz_ml.ash': r"""// Called through Autoscend's ML provider, never as a general mood or MP burn.
+boolean dz_bath_skip = false;
+int dz_bath_limit(string setting) {
+    if (setting == "" || setting == "auto") return 3;
+    if (find(create_matcher("^[0-5]$",setting))) return setting.to_int();
+    return 0;
+}
+int dz_bath_casts() {
+    string n = get_property("_bczBloodBathCasts");
+    if (!find(create_matcher("^[0-9]{1,3}$",n))) return -1;
+    return n.to_int();
+}
+// Only quote costs the route will pay. The next tier jumps to 370.
+int dz_bath_cost(int used) {
+    switch (used) {
+        case 0: return 11;
+        case 1: return 23;
+        case 2: return 37;
+        case 3: return 110;
+        case 4: return 230;
+    }
+    return -1;
+}
+int dz_bath_bonus(int level) {
+    return min(5 * level,75);
+}
+string dz_bath_reason(int level, int used, int daily, int surplus, int duration, int ml, int ceiling, boolean avoid) {
+    if (daily <= 0) return "disabled";
+    if (duration > 0) return "already active";
+    if (avoid) return "noncombat priority";
+    int cost = dz_bath_cost(used);
+    if (used < 0) return "unknown cast count";
+    if (used >= daily || cost <= 0) return "daily limit";
+    if (level < 10 && used >= 3) return "wait for level 10";
+    if (surplus <= cost) return "protect current level";
+    if (ceiling <= 0 || ml + dz_bath_bonus(level) > ceiling) return "ML limit";
+    return "";
+}
+int dz_bath_ceiling() {
+    string setting = get_property("auto_MLSafetyLimit");
+    if (setting == "") return 150;
+    if (!find(create_matcher("^[0-9]{1,6}$",setting))) return 0;
+    return setting.to_int();
+}
+item dz_bath_source() {
+    item gem = $item[blood cubic zirconia];
+    item cod = $item[The Eternity Codpiece];
+    boolean socketed = auto_isInEternityCodpiece(gem);
+    if (have_equipped(gem)) return gem;
+    if (socketed && have_equipped(cod)) return cod;
+    if (item_amount(gem) > 0 && auto_can_equip(gem)) return gem;
+    if (socketed && item_amount(cod) > 0 && auto_can_equip(cod)) return cod;
+    return $item[none];
+}
+string dz_bath_block() {
+    if (my_path() != $path[Zombie Slayer] || in_hardcore() || my_class() != $class[Zombie Master] ||
+        !dz_current() || get_property("kingLiberated").to_boolean()) return "outside an active Don Zombie run";
+    int used = dz_bath_casts();
+    int spare = my_basestat($stat[submuscle]) - floor(level_to_min_substat(my_level()));
+    string why = dz_bath_reason(my_level(),used,dz_bath_limit(get_property("donZ_bczMaxCasts")),
+        spare,have_effect($effect[Bloodbathed]),monster_level_adjustment(),dz_bath_ceiling(),dz_bath_skip || auto_haveQueuedForcedNonCombat());
+    if (why != "") return why;
+    if (get_property("_donZ_bathPending") == used.to_string()) return "previous cast unconfirmed";
+    if (current_round() > 0 || handling_choice() || in_multi_fight() || choice_follows_fight() || fight_follows_choice()) return "encounter open";
+    if (dz_bath_source() == $item[none]) return "no usable BCZ or socketed Codpiece";
+    if (!auto_wantToBCZ($skill[BCZ: Blood Bath])) return "Autoscend stat or skill restriction";
+    return "";
+}
+slot dz_bath_slot() {
+    if (equipped_item($slot[acc3]) == $item[none]) return $slot[acc3];
+    if (equipped_item($slot[acc2]) == $item[none]) return $slot[acc2];
+    if (equipped_item($slot[acc1]) == $item[none]) return $slot[acc1];
+    return $slot[acc3];
+}
+boolean dz_bath_confirmed(int used, int now, int turns) {
+    return used >= 0 && now == used + 1 && turns > 0;
+}
+boolean dz_bath_try(boolean speculative) {
+    if (dz_bath_block() != "") return false;
+    if (speculative) return true;
+    item source = dz_bath_source();
+    int used = dz_bath_casts();
+    int before = monster_level_adjustment();
+    slot where = dz_bath_slot();
+    item old = equipped_item(where);
+    boolean swap = !have_equipped(source);
+    // A BCZ sitting in inventory does not grant the skill until worn.
+    try {
+        if (swap && (!equip(where,source) || equipped_item(where) != source)) return false;
+        if (!have_skill($skill[BCZ: Blood Bath]) || dz_bath_casts() != used || dz_bath_block() != "") return false;
+        // Leave a daily marker across lag or an interruption. Never repeat an uncertain spend.
+        set_property("_donZ_bathPending",used);
+        use_skill(1,$skill[BCZ: Blood Bath]);
+    } finally {
+        if (swap && equipped_item(where) != old) {
+            equip(where,old);
+            if (equipped_item(where) != old)
+                abort("[Don Zombie] Could not restore " + old + " in " + where + " after BCZ. Check gear in relay.");
+        }
+    }
+    // Refresh a stale modifier before Autoscend checks its other ML sources.
+    if (monster_level_adjustment() < before + dz_bath_bonus(my_level()) || have_effect($effect[Bloodbathed]) == 0)
+        refresh_status();
+    int turns = have_effect($effect[Bloodbathed]);
+    if (!dz_bath_confirmed(used,dz_bath_casts(),turns))
+        abort("[Don Zombie] Blood Bath unconfirmed. Check the effect and _bczBloodBathCasts before resuming.");
+    remove_property("_donZ_bathPending");
+    if (monster_level_adjustment() <= before)
+        abort("[Don Zombie] Bloodbathed is active but Mafia still shows no ML gain. Check status before adding more ML.");
+    print("[Don Zombie] Bloodbathed for " + turns + " turns | ML " + before + " -> " + monster_level_adjustment()
+        + " | cast " + (used+1) + " | cost " + dz_bath_cost(used) + " Muscle substats", "blue");
+    return true;
+}
+void dz_bath_status() {
+    int used = dz_bath_casts();
+    int cost = dz_bath_cost(used);
+    int daily = dz_bath_limit(get_property("donZ_bczMaxCasts"));
+    string why = dz_bath_block();
+    print("BCZ Blood Bath | " + (daily == 0 ? "off" : daily+" per day") + " | casts today " + (used < 0 ? "unknown" : used.to_string())
+        + " | Bloodbathed " + have_effect($effect[Bloodbathed]) + " turns | current ML " + monster_level_adjustment()
+        + " | bonus +" + dz_bath_bonus(my_level()) + " ML | ceiling " + dz_bath_ceiling());
+    print("BCZ source " + dz_bath_source() + " | next cost " + (cost > 0 ? cost+" Muscle substats" : "outside supported range")
+        + " | " + (why == "" ? "available when the route requests ML" : why));
+}
+void dz_bath_config(string setting) {
+    if (setting != "" && my_id().to_int() <= 0) {
+        print("Log in before changing the character's Blood Bath limit.", "red");
+        return;
+    }
+    if (setting == "off") setting = "0";
+    if (setting == "auto") remove_property("donZ_bczMaxCasts");
+    else if (find(create_matcher("^[0-5]$",setting))) set_property("donZ_bczMaxCasts",setting);
+    else if (setting != "") { print("Use don_zombie ml [auto|off|0-5]. Settings unchanged.", "red"); return; }
+    dz_bath_status();
 }
 """,
 'dz_opener.inc': r"""    // Up to three reusable speed items. Keep at least ten pulls for path and quest needs.
@@ -288,7 +428,24 @@ void dz_tests() {
     choices[4] = "A Pastamancer";
     dz_expect(dz_class_option(choices,"Pastamancer") == 0,"ambiguous class");
     dz_expect(dz_class_name("wrong") == "" && count(dz_openers()) == 4,"configuration");
-    print("[Don Zombie] PASS. All 20 offline checks passed.", "green");
+    dz_expect($skill[BCZ: Blood Bath].to_int() == 7574 && $effect[Bloodbathed].to_int() == 3042, "BCZ IDs");
+    dz_expect(dz_bath_bonus(8) == 40 && dz_bath_bonus(15) == 75 && dz_bath_bonus(20) == 75, "ML scales and caps");
+    dz_expect(dz_bath_cost(0) == 11 && dz_bath_cost(1) == 23 && dz_bath_cost(2) == 37, "early cost");
+    dz_expect(dz_bath_cost(3) == 110 && dz_bath_cost(4) == 230 && dz_bath_cost(5) == -1, "expensive tier");
+    dz_expect(dz_bath_limit("") == 3 && dz_bath_limit("5") == 5 && dz_bath_limit("9") == 0, "BCZ settings");
+    dz_expect(dz_bath_reason(8,0,3,12,0,60,100,false) == "", "exact ML cap");
+    dz_expect(dz_bath_reason(8,0,3,12,0,61,100,false) == "ML limit", "over cap");
+    dz_expect(dz_bath_reason(8,0,3,12,0,-50,0,false) == "ML limit", "zero cap");
+    dz_expect(dz_bath_reason(8,0,3,11,0,0,100,false) == "protect current level", "avoid losing level");
+    dz_expect(dz_bath_reason(8,0,3,12,1,0,100,false) == "already active", "do not extend");
+    dz_expect(dz_bath_reason(8,0,3,12,0,0,100,true) == "noncombat priority", "skip noncombat");
+    dz_expect(dz_bath_reason(8,0,0,12,0,0,100,false) == "disabled", "off");
+    dz_expect(dz_bath_reason(8,-1,3,12,0,0,100,false) == "unknown cast count", "invalid counter");
+    dz_expect(dz_bath_reason(10,3,3,500,0,0,100,false) == "daily limit", "default budget");
+    dz_expect(dz_bath_reason(9,3,5,500,0,0,100,false) == "wait for level 10", "no expensive cast early");
+    dz_expect(dz_bath_reason(10,4,5,231,0,0,100,false) == "", "optional fifth cast");
+    dz_expect(dz_bath_confirmed(0,1,30) && !dz_bath_confirmed(0,0,30) && !dz_bath_confirmed(0,1,0), "BCZ receipt");
+    print("[Don Zombie] PASS. All 37 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -392,9 +549,10 @@ boolean dz_has_pull(item it) {
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
 void dz_status() {
-    print("Don Zombie 1.0  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.1  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_bath_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
     if (dz_current()) {
         print("Pinned clan #" + get_property("donZ_clan") + " | pistol " + dz_state() + " | last change at turn " + get_property("donZ_turn"));
@@ -416,6 +574,7 @@ void dz_help() {
     print("don_zombie prep  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
     print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
+    print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
     print("don_zombie test  -  offline tests only");
 }
 """,
@@ -444,12 +603,12 @@ void main(string event, string meta, string page) {
 }
 """,
 }
-HEADER = """// Don Zombie 1.0 | generated companion for loathers/autoscend
+HEADER = """// Don Zombie 1.1 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
 """
 
 def once(body, old, new):
@@ -474,6 +633,7 @@ def build(s):
     output={'donz/'+name:body for name,body in SRC.items() if name.endswith('.ash')}
     main=once(main,'import <autoscend/autoscend_header.ash>', '''import <autoscend/autoscend_header.ash>
 import <donz/dz_core.ash>
+import <donz/dz_ml.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_tests.ash>''')
     def replace_module(path,name,body):
@@ -486,6 +646,16 @@ import <donz/dz_tests.ash>''')
     at='set_property("auto_diag_round", round);'
     combat=once(combat,at,at+'\n'+SRC['dz_combat.inc'])
     replace_module(p,'combat',combat)
+    # The stock dispatcher checks have_skill before equipping conditional skill gear.
+    # Route only Bloodbathed through this companion. Other effects stay upstream.
+    p='autoscend/auto_buff.ash'
+    buff=read(p)
+    start='case $effect[Bloodbathed]:'
+    end='case $effect[Bloodstain-Resistant]:'
+    if 'auto_wantToBCZ($skill[BCZ: Blood Bath])' not in buff[buff.index(start):buff.index(end)]:
+        raise ValueError('Unexpected Autoscend Bloodbathed provider')
+    buff=span(buff,start,end,start+'\n        return dz_bath_try(speculative);\n    ')
+    replace_module(p,'buff',buff)
     p='autoscend/auto_acquire.ash'
     acq=read(p)
     acq=span(acq,'\tif(day == 1)\n\t{\n\t\tset_property("lightsOutAutomation", "1");','\t// do this regardless of day',SRC['dz_opener.inc']+'\n')
@@ -516,6 +686,14 @@ import <donz/dz_tests.ash>''')
     replace_module(p,'tower',tower)
     pre=read('autoscend/auto_pre_adv.ash')
     pre=once(pre,'import<autoscend.ash>','import <don_zombie.ash>')
+    at='auto_MaxMLToCap(auto_convertDesiredML(150), false);'
+    pre=once(pre,at,'''// Avoid starting a +combat effect when chasing a noncombat.
+        dz_bath_skip = forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0);
+        try {
+            auto_MaxMLToCap(auto_convertDesiredML(150), false);
+        } finally {
+            dz_bath_skip = false;
+        }''')
     pre=once(pre,'auto_ghost_prep(place);','''auto_ghost_prep(place);
     if (dz_window(my_level(),place.wanderers,dz_state())) {
         if (equipped_item($slot[off-hand]) == $item[unstable fulminate] && place == $location[The Haunted Boiler Room])
@@ -555,7 +733,7 @@ def install(s,root,check):
         if path.exists():
             old=path.read_text(encoding='utf-8')
             if old==body: continue
-            if not old.startswith('// Don Zombie 1.0 | generated companion'):
+            if not old.startswith(('// Don Zombie 1.0 | generated companion','// Don Zombie 1.1 | generated companion')):
                 raise ValueError('Unrecognized file, left untouched: '+str(path))
         todo.append((path,body))
     if check:

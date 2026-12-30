@@ -1,9 +1,9 @@
-// Don Zombie 1.0 | generated companion for loathers/autoscend
+// Don Zombie 1.1 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
 // Don Zombie 1.0 | Shared state. No adventure or network actions at import.
 string dz_run_key() {
     return my_id() + "/" + my_ascensions();

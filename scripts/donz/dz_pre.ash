@@ -1,9 +1,9 @@
-// Don Zombie 1.0 | generated companion for loathers/autoscend
+// Don Zombie 1.1 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
 import <don_zombie.ash>
 
 //Calculates MP to acquire at low max mp levels
@@ -877,7 +877,13 @@ boolean auto_pre_adventure()
 			auto_log_debug("Delaying debuffing Asdon: " + get_property("auto_debuffAsdonDelay"));
 		}
 
-		auto_MaxMLToCap(auto_convertDesiredML(150), false);
+		// Avoid starting a +combat effect when chasing a noncombat.
+        dz_bath_skip = forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0);
+        try {
+            auto_MaxMLToCap(auto_convertDesiredML(150), false);
+        } finally {
+            dz_bath_skip = false;
+        }
 	}
 
 	// If we are in some state where we do not want +ML (Level 13 or Smut Orc) make sure ML is removed

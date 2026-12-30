@@ -1,4 +1,4 @@
-# Don Zombie 1.0.0
+# Don Zombie 1.1.0
 
 A KoLmafia companion for **Softcore Zombie Slayer**. It runs Autoscend's quests, sets a short opening pull list and tries to earn the clan's Sheriff pistol contribution while you advance. Start each new ascension yourself. It never starts the next one.
 
@@ -59,6 +59,25 @@ Use `sc`, `tt`, `pm`, `sa`, `db` or `at` for Seal Clubber, Turtle Tamer, Pastama
 - Skill buying targets Insatiable Hunger, Plague Claws and Ravenous Pounce in that order when offered, then finishes Anger and Master. Horde restoration checks minions. The route keeps normal questing while waiting for hunters, with no dedicated deputy farming loop.
 - Before the contribution, the script prioritizes the supply list, then the fake arrow-through-the-head and astronaut helmet as prop picks allow. It uses an early Towering Muscles if possible and spends remaining effect picks on Wild and Westy! It skips additional booth setup once the contribution is resolved or waived.
 
+## Monster Level from BCZ Blood Bath
+
+Don Zombie uses [BCZ: Blood Bath](https://wiki.kingdomofloathing.com/BCZ:_Blood_Bath) automatically when Autoscend requests more ML and the bonus fits. Bloodbathed lasts 30 adventures and adds 5 ML per level, up to 75 ML, along with +100% weapon damage and +5% combat frequency. At level 8 the bonus is +40 ML.
+
+| gCLI command | Result |
+| --- | --- |
+| `don_zombie ml` | Show the source, ML bonus, remaining duration, next cost and any reason the cast is blocked. |
+| `don_zombie ml off` | Stop new Blood Bath casts by Don Zombie. Active turns remain. |
+| `don_zombie ml 2` | Set the character's daily cap to two. Values from 0 to 5 are accepted. |
+| `don_zombie ml auto` | Restore the default of three casts per day. |
+
+These commands only display or change settings. Use your normal `don_zombie run` or `don_zombie run pm` to adventure. The preference `donZ_bczMaxCasts` persists across runs. Mafia's `_bczBloodBathCasts` counts all casts it recorded today, including manual casts.
+
+- The first three casts cost 11, 23 and 37 Muscle substats. That's 71 total for up to 90 turns. Raising the cap to four or five allows additional casts at level 10 or above for 110 and 230 more substats respectively. The script preserves your current level and honors Autoscend's BCZ restrictions, including its powerleveling check.
+- Use a blood cubic zirconia in inventory, already equipped, or socketed in an available Eternity Codpiece. The handler borrows an accessory slot when needed and restores it afterward. It leaves the supply list alone. It never buys, pulls or sockets the gem.
+- The route checks the requested ML target and `auto_MLSafetyLimit`. For example, at level 8 with a limit of 100 and 61 current ML, it skips the +40 cast. With no explicit limit the ordinary target is 150. This checks the cast at the time of use. Gear changes, level gains and other ML sources can still change the total.
+- General pre-adventure preparation skips new casts when targeting noncombats. Explicit quest requests for high ML, such as Oil Peak or the Defiled Cranny, can still use the effect. A queued forced noncombat blocks both. The route never extends an active Bloodbathed effect.
+- If the effect or cast count is uncertain, check `don_zombie ml` and the session log. The daily marker `_donZ_bathPending` prevents repeating a spend at the same cast count. It stops blocking when the recorded count advances or at rollover.
+
 ## Protecting the contribution
 
 The deputy follows the earlier hunters. The script tries to defeat those hunters in order. Starting at level 8 it forces the list into the off-hand in zones marked for wanderers until the pistol is resolved. It checks the pinned clan and puts Check for photo booth supplies before the normal attack against Deputy Nick Soames & Earl. A qualifying win contributes to the clan unlock. A successful check by itself does not establish a win.
@@ -88,11 +107,11 @@ The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Ches
 
 For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Its character preferences begin with `donZ_`.
 
-KoLmafia r29552 verified the main script, pre-adventure hook and observer. Twenty embedded tests passed. Twenty additional assertions ran in a simulated KoLmafia character and combat session, including a pre-existing attack order, missing list, wrong clan, missing receipt and ascension change. The tests used synthetic combat pages. No live ascension, booth visit, raid, pull, prism choice or speed benchmark was performed. Route performance depends on your account, gear, skill points, resources and upstream scripts. Watch the first run, especially the deputy.
+KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 37 embedded tests include ML limits, costs and receipt checks. Simulated KoLmafia sessions exercised the Blood Bath provider with the standalone gem and socketed Codpiece. Separate hunter simulations covered combat ordering and recovery, including a pre-existing attack order, missing list, wrong clan, missing receipt and ascension change. The tests used synthetic server responses. No live ascension, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Route performance depends on your account, gear, skill points, resources and upstream scripts. Watch the first run, especially the deputy.
 
 ### References and license
 
 - [Autoscend source and setup](https://github.com/loathers/autoscend) and [tested revision](https://github.com/loathers/autoscend/tree/4ab529d119c2c3fe5b96d45d4cbb2f51f53d90ef)
 - [Zombie Slayer](https://wiki.kingdomofloathing.com/Zombie_Slayer), [Check for photo booth supplies](https://wiki.kingdomofloathing.com/Check_for_photo_booth_supplies), [Behind the Gash](https://wiki.kingdomofloathing.com/Behind_the_Gash)
 
-Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, pre-adventure gear, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
+Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, pre-adventure gear, Blood Bath decisions, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
