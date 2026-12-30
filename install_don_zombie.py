@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""Install Don Zombie from an existing KoLmafia Autoscend checkout. Python 3, no downloads."""
+import argparse
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+# Local adaptation of loathers/autoscend. CC BY-NC-SA 4.0.
+# https://github.com/loathers/autoscend | https://creativecommons.org/licenses/by-nc-sa/4.0/
+SRC = {
+'dz_combat.inc': r"""    // The deputy must be checked BEFORE the combat directive, pickpocket, free kills or damage.
+    if (enemy.id == 1220 && !dz_done(dz_state())) {
+        if (!dz_current() || get_auto_attack() != 0 || get_clan_id() != get_property("donZ_clan").to_int() || get_clan_id() <= 0)
+            abort("[Don Zombie] Unsafe deputy fight. Check clan and autoattack in relay.");
+        if (dz_state() == "waiting") {
+            if (!dz_armed() || !combat_skill_available($skill[Check for photo booth supplies]))
+                abort("[Don Zombie] No supply skill! Do not kill the deputy. Run away in relay and equip the list before the rematch.");
+            set_property("auto_combatDirective","");
+            dz_record("requested");
+            return useSkill($skill[Check for photo booth supplies],true);
+        }
+        if (dz_state() == "requested") dz_record(dz_next("requested", text));
+        if (dz_state() != "primed" && dz_state() != "unlocked")
+            abort("[Don Zombie] Supply check unconfirmed. Combat left open in relay.");
+    }
+    if (enemy.id >= 1214 && enemy.id <= 1220) {
+        // Win every link in the hunter chain. Skip copying, banishing, replacing and escaping.
+        set_property("auto_combatDirective","");
+        if (round > 23 || my_hp() <= 0) abort("[Don Zombie] Hunter combat needs manual attention.");
+        if (round == 0 && enemy.id != 1220 && zombieSlayer_canInfect(enemy) && canUse($skill[Infectious Bite]) && canSurvive(4.0))
+            return useSkill($skill[Infectious Bite]);
+        string kill = auto_combatDefaultStage5(round, enemy, text);
+        if (kill == "") abort("[Don Zombie] No reliable hunter attack. Finish in relay.");
+        return kill;
+    }
+""",
+'dz_core.ash': r"""// Don Zombie 1.0 | Shared state. No adventure or network actions at import.
+string dz_run_key() {
+    return my_id() + "/" + my_ascensions();
+}
+boolean dz_current() {
+    return get_property("donZ_run") == dz_run_key();
+}
+string dz_state() {
+    if (!dz_current()) return "waiting";
+    return get_property("donZ_pistol");
+}
+boolean dz_done(string s) {
+    return s == "donated" || s == "unlocked" || s == "waived";
+}
+boolean dz_window(int level, boolean wandering, string state) {
+    return level >= 8 && wandering && !dz_done(state);
+}
+boolean dz_armed() {
+    return equipped_item($slot[off-hand]) == $item[photo booth supply list];
+}
+boolean dz_have_list() {
+    return dz_armed() || item_amount($item[photo booth supply list]) > 0;
+}
+string dz_trim(string value) { return replace_all(create_matcher("^ +| +$",value),""); }
+string dz_plain(string page) {
+    page = replace_all(create_matcher("(?s)<[^>]*>", page), " ");
+    return dz_trim(replace_all(create_matcher("\\s+", replace_string(to_lower_case(page), "&nbsp;", " ")), " "));
+}
+boolean dz_enough(string t) {
+    return contains_text(t, "already gathered enough supplies");
+}
+boolean dz_primed(string t) {
+    return contains_text(t, "scrounging") && contains_text(t, "photo booth") && contains_text(t, "supplies");
+}
+boolean dz_receipt(string t, string prop) {
+    return find(create_matcher("you found those [^.!?]{0,65}" + prop + "[^.!?]{0,28} supplies for the clan photo booth", t));
+}
+int dz_hunter_level(int id) {
+    if (id >= 1214 && id <= 1227) return id - 1212;
+    return 0;
+}
+string dz_next(string old, string page) {
+    if (dz_done(old)) return old;
+    string t = dz_plain(page);
+    boolean won = contains_text(page, "<!--WINWINWIN-->");
+    if (dz_enough(t)) return "unlocked";
+    if (won) {
+        if (dz_receipt(t,"pistol")) return "donated";
+        return "unverified";
+    }
+    if (contains_text(page, "<!--LOSELOSELOSE-->")) return "waiting";
+    if (dz_primed(t)) return "primed";
+    return old;
+}
+void dz_record(string state) {
+    if (state == dz_state()) return;
+    set_property("donZ_pistol",state);
+    set_property("donZ_turn",my_turncount());
+    if (state == "donated") print("[Don Zombie] Sheriff pistol supplies confirmed for clan #" + get_property("donZ_clan") + " (+2%). Quest routing continues.", "green");
+    else if (state == "unlocked") print("[Don Zombie] The clan already has enough Sheriff pistol supplies.", "green");
+    else if (state == "unverified") print("[Don Zombie] No confirmed pistol contribution. Check the combat log and the booth.", "red");
+    else print("[Don Zombie] Pistol status = " + state, "blue");
+}
+void dz_guard() {
+    if (!dz_current() || my_path() != $path[Zombie Slayer] || in_hardcore() || get_property("kingLiberated").to_boolean())
+        abort("[Don Zombie] Only an active Softcore Zombie Slayer run is supported.");
+    if (get_auto_attack() != 0) abort("[Don Zombie] Turn off autoattack first. Use autoattack 0 in the gCLI.");
+    if (dz_done(dz_state())) return;
+    if (get_clan_id() <= 0 || get_clan_id() != get_property("donZ_clan").to_int())
+        abort("[Don Zombie] Return to the pinned clan #" + get_property("donZ_clan") + " before resuming.");
+    if (dz_state() != "waiting")
+        abort("[Don Zombie] Pistol result needs review. Check the fight in relay and clan booth. Use don_zombie retry only if still eligible, or waive to finish without verified credit.");
+}
+void dz_check_gear(location where) {
+    dz_guard();
+    if (dz_window(my_level(),where.wanderers,dz_state()) && !dz_armed())
+        abort("[Don Zombie] The supply list is missing from your off-hand. Resolve any gear conflict before the next adventure.");
+}
+string dz_class_name(string code) {
+    switch (code) {
+        case "sc": return "Seal Clubber";
+        case "tt": return "Turtle Tamer";
+        case "pm": return "Pastamancer";
+        case "sa": return "Sauceror";
+        case "db": return "Disco Bandit";
+        case "at": return "Accordion Thief";
+    }
+    return "";
+}
+int dz_class_option(string [int] choices, string goal) {
+    string aim = to_lower_case(goal);
+    int matches = 0;
+    int answer = 0;
+    foreach n,v in choices {
+        string label = replace_all(create_matcher("[^a-z ]", dz_plain(v)), "");
+        label = dz_trim(replace_all(create_matcher("^(a|an) +",dz_trim(label)), ""));
+        if (aim != "" && label == aim) {
+            answer = n;
+            matches += 1;
+        }
+    }
+    if (matches == 1) return answer;
+    if (count(choices) == 1) {
+        foreach n,v in choices {
+            string clean = replace_all(create_matcher("[^a-z]",dz_plain(v)), "");
+            if (clean == "theresnotimetoexplain" || clean == "continue") return n;
+        }
+    }
+    return 0;
+}
+void dz_finish(string goal) {
+    if (get_property("auto_stayInRun").to_boolean())
+        abort("[Don Zombie] Leaving you in run because auto_stayInRun is enabled.");
+    if (goal == "")
+        abort("[Don Zombie] Final class left to you. Use the prism in the relay browser, or don_zombie finish pm for Pastamancer.");
+    if (current_round() > 0 || in_multi_fight() || fight_follows_choice() || choice_follows_fight())
+        abort("[Don Zombie] Finish the current encounter in relay.");
+    if (!handling_choice()) {
+        if (my_path() != $path[Zombie Slayer] || in_hardcore() || get_property("kingLiberated").to_boolean() || get_property("questL13Final") != "step13")
+            abort("[Don Zombie] The prism is not ready. Check questL13Final.");
+        if (!dz_current() || !dz_done(dz_state()))
+            abort("[Don Zombie] Pistol still unresolved. Check status before releasing the king. Use waive only if you want to skip credit.");
+        visit_url("place.php?whichplace=nstower&action=ns_11_prism");
+    }
+    for i from 1 to 3 {
+        if (!handling_choice() || last_choice() != 602) break;
+        string [int] options = available_choice_options(false);
+        int selected = dz_class_option(options,goal);
+        if (selected <= 0) abort("[Don Zombie] Unexpected choice 602 options. Finish in relay.");
+        run_choice(selected);
+    }
+    if (handling_choice() || my_class().to_string() != goal || !get_property("kingLiberated").to_boolean())
+        abort("[Don Zombie] Could not verify liberation and class. Check relay before doing anything else.");
+    print("[Don Zombie] King freed. Aftercore class = " + goal + ". Stopping here.", "green");
+}
+""",
+'dz_main.inc': r"""void main(string... raw) {
+    string [int] args;
+    if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
+    string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    string goal = count(args) > 1 ? dz_class_name(to_lower_case(args[1])) : "";
+    if (count(args) > 2 || (count(args) == 2 && (goal == "" || (cmd != "run" && cmd != "finish")))) {
+        dz_help();
+        return;
+    }
+    switch (cmd) {
+    case "status": dz_status(); return;
+    case "help": dz_help(); return;
+    case "test": dz_tests(); return;
+    case "prep": dz_boss_prep(); return;
+    case "check": dz_manual_check(); return;
+    case "finish":
+        if (goal == "") { dz_help(); return; }
+        if (!dz_current() || !dz_done(dz_state())) abort("Review pistol status and run record first.");
+        dz_finish(goal);
+        return;
+    case "retry":
+        dz_idle();
+        if (!dz_current() || dz_done(dz_state()) || get_property("donZ_hunter").to_int() >= 8 || my_path() != $path[Zombie Slayer])
+            abort("No eligible pending attempt. A defeated deputy will not return.");
+        dz_record("waiting");
+        print("Re-armed. Use don_zombie run when ready.");
+        return;
+    case "waive":
+        dz_start(true);
+        print("Pistol state = " + dz_state() + ". Use don_zombie run when ready.");
+        return;
+    case "run":
+        dz_start(false);
+        if (get_property("questL13Final") == "step13") { dz_finish(goal); return; }
+        if (!autoscend_migrate() && !user_confirm("Autoscend migration reported an issue. Continue?", 15000, false))
+            abort("Autoscend migration needs review.");
+        string old_goal = get_property("donZ_goal");
+        try {
+            set_property("donZ_goal",goal);
+            backupSetting("printStackOnAbort",true);
+            safe_preference_reset_wrapper(3);
+        } finally {
+            set_property("donZ_goal",old_goal);
+            print("[Don Zombie] Pistol " + dz_state() + " | day " + my_daycount() + " | turns " + my_turncount() + " | pulls left " + pulls_remaining(), "blue");
+        }
+        return;
+    default: dz_help(); return;
+    }
+}
+""",
+'dz_opener.inc': r"""    // Up to three reusable speed items. Keep at least ten pulls for path and quest needs.
+    if (day == 1 && my_turncount() < 60 && get_property("donZ_opened") != dz_run_key()) {
+        set_property("donZ_opened", dz_run_key());
+        int used = 0;
+        foreach i,it in dz_openers() {
+            if (used >= 3 || pulls_remaining() <= 10) break;
+            if (!dz_has_pull(it) || !auto_is_valid(it)) continue;
+            if (it == $item[Buddy Bjorn] && !pathHasFamiliar()) continue;
+            if (pullXWhenHaveY(it,1,0) && item_amount(it) > 0) used += 1;
+        }
+        print("[Don Zombie] Opening gear pulls = " + used + ". Remaining pulls = " + pulls_remaining(), "blue");
+    }
+""",
+'dz_skills.inc': r"""    buffer page = visit_url("campground.php?action=grave");
+    int bought = 0;
+    // Hunger for healing / capacity and initiative, then get zero-cost Plague Claws.
+    // Continue to Ravenous Pounce before finishing Anger and Master.
+    while (bought < 30) {
+        string tree = "";
+        boolean hunger = contains_text(page,"Focus on Hunger");
+        boolean anger = contains_text(page,"Focus on Anger");
+        if (hunger && !have_skill($skill[Insatiable Hunger])) tree = "Hunger";
+        else if (anger && !have_skill($skill[Plague Claws])) tree = "Anger";
+        else if (hunger) tree = "Hunger";
+        else if (anger) tree = "Anger";
+        else if (contains_text(page,"Focus on Master")) tree = "Master";
+        if (tree == "") break;
+        string old = page.to_string();
+        page = visit_url("campground.php?whichtree=" + tree + "&preaction=zombieskill&value=Focus on " + tree);
+        if (page.length() == 0 || page.to_string() == old)
+            abort("[Don Zombie] Grave response unchanged. Check your zombie points in relay.");
+        bought += 1;
+    }
+    return bought > 0;
+""",
+'dz_tests.ash': r"""// Pure tests. No requests, writes, equipment changes or adventures.
+void dz_expect(boolean pass, string test) {
+    if (!pass) abort("[Don Zombie] Test failed: " + test);
+}
+void dz_tests() {
+    string win = "<!--WINWINWIN-->";
+    string found = "Yay! You found those <b>Sheriff pistol</b> supplies for the clan photo booth!";
+    dz_expect(dz_next("requested","start scrounging supplies for your clan photo booth") == "primed", "check acknowledged");
+    dz_expect(dz_next("requested","nothing happened") == "requested","unknown check");
+    dz_expect(dz_next("requested","already gathered enough supplies from this foe") == "unlocked","already unlocked");
+    dz_expect(dz_next("primed",win+found) == "donated","final message");
+    dz_expect(dz_next("requested",found+win) == "donated","same-round kill");
+    dz_expect(dz_next("primed",found) != "donated","receipt without victory");
+    dz_expect(dz_next("primed",win+"hunter brain") == "unverified","kill alone");
+    dz_expect(dz_next("primed",win+replace_string(found,"pistol","badge")) == "unverified","wrong prop");
+    dz_expect(dz_next("primed","<!--LOSELOSELOSE-->") == "waiting","lost fight");
+    dz_expect(dz_next("donated",win) == "donated","duplicate event");
+    dz_expect(dz_hunter_level(1213) == 0 && dz_hunter_level(1219) == 7 && dz_hunter_level(1220) == 8 && dz_hunter_level(1221) == 9,"hunter IDs");
+    dz_expect(!dz_window(7,true,"waiting") && dz_window(8,true,"waiting") && dz_window(11,true,"waiting"),"level window");
+    dz_expect(!dz_window(10,false,"waiting") && !dz_window(8,true,"donated") && !dz_window(9,true,"unlocked"),"release off-hand");
+    dz_expect($location[Noob Cave].wanderers && !$location[The Dire Warren].wanderers,"zone flags");
+    dz_expect($skill[Check for photo booth supplies].to_int() == 7533 && $item[photo booth supply list].to_int() == 11671,"Mafia IDs");
+    string [int] choices;
+    choices[1] = "Continue...";
+    dz_expect(dz_class_option(choices,"Pastamancer") == 1,"story");
+    choices[1] = "A Seal Clubber";
+    choices[3] = "A Pastamancer";
+    dz_expect(dz_class_option(choices,dz_class_name("pm")) == 3,"class");
+    dz_expect(dz_class_option(choices,"Turtle Tamer") == 0 && dz_class_option(choices,"") == 0,"unknown class");
+    choices[4] = "A Pastamancer";
+    dz_expect(dz_class_option(choices,"Pastamancer") == 0,"ambiguous class");
+    dz_expect(dz_class_name("wrong") == "" && count(dz_openers()) == 4,"configuration");
+    print("[Don Zombie] PASS. All 20 offline checks passed.", "green");
+}
+""",
+'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
+void dz_idle() {
+    if (current_round() > 0 || handling_choice() || in_multi_fight() || choice_follows_fight() || fight_follows_choice())
+        abort("[Don Zombie] Finish your open fight or choice in relay first.");
+}
+void dz_need_booth() {
+    if (get_clan_id() <= 0 || item_amount($item[Clan VIP Lounge key]) < 1)
+        abort("[Don Zombie] Join the intended clan and have your Clan VIP Lounge key in inventory.");
+    if (!(get_clan_lounge() contains $item[photo booth sized crate]))
+        abort("[Don Zombie] No photo booth detected in your current VIP lounge. Check it in relay.");
+}
+void dz_list() {
+    if (dz_have_list()) return;
+    dz_need_booth();
+    if (get_property("_photoBoothEquipment").to_int() >= 3)
+        abort("[Don Zombie] All 3 prop picks are used. Wait until rollover for a new supply list.");
+    if (!cli_execute("photobooth item list") || !dz_have_list())
+        abort("[Don Zombie] Could not confirm a supply list. Check the clan photo booth.");
+}
+void dz_booth() {
+    if (dz_done(dz_state())) return;
+    dz_need_booth();
+    if (!dz_done(dz_state())) dz_list();
+    // One early Muscle buff, then reserve the remaining effect picks for -combat.
+    if (my_level() < 8 && have_effect($effect[Towering Muscles]) == 0 && get_property("_photoBoothEffects").to_int() == 0)
+        if (!cli_execute("photobooth effect tower") || have_effect($effect[Towering Muscles]) == 0)
+            abort("[Don Zombie] Towering Muscles did not register. Inspect your booth before resuming.");
+    int n = min(3,max(0,3-get_property("_photoBoothEffects").to_int()));
+    for (int i=0; i<n; i++) {
+        int before = have_effect($effect[Wild and Westy!]);
+        if (!cli_execute("photobooth effect wild") || have_effect($effect[Wild and Westy!]) <= before)
+            abort("[Don Zombie] Could not confirm Wild and Westy! Check the booth before resuming.");
+    }
+    // Never use picks on a locked prop or visit a different clan.
+    foreach it in $items[fake arrow-through-the-head, astronaut helmet] {
+        if (get_property("_photoBoothEquipment").to_int() >= 3) break;
+        if (item_amount(it) + equipped_amount(it) > 0) continue;
+        if (!cli_execute("photobooth item " + it) || item_amount(it) == 0)
+            abort("[Don Zombie] Could not confirm " + it + ". Check the booth in relay.");
+    }
+}
+void dz_boss_prep() {
+    dz_idle();
+    if (get_auto_attack() != 0) abort("Disable autoattack with autoattack 0 first.");
+    dz_need_booth();
+    dz_list();
+    if (weapon_hands(equipped_item($slot[weapon])) > 1 && !equip($slot[weapon],$item[none]))
+        abort("Change to a one-handed weapon.");
+    if (!dz_armed()) equip($slot[off-hand],$item[photo booth supply list]);
+    if (!dz_armed()) abort("Equip the supply list in your off-hand.");
+    set_property("donZ_prepClan",get_clan_id());
+    print("List equipped for " + get_clan_name() + ". Check your weapon. Start the fight manually and use don_zombie check before attacking.", "blue");
+}
+void dz_manual_check() {
+    if (current_round() < 1 || !dz_armed()) abort("Need an active target fight and the list equipped.");
+    int id = last_monster().id;
+    if (id != 1220 && id != 698 && id != 1389 && id != -86) abort("Use only on the deputy, Mayor Ghost or Chester.");
+    int clan = get_property("donZ_prepClan").to_int();
+    if (id == 1220 && dz_current()) clan = get_property("donZ_clan").to_int();
+    if (clan <= 0 || get_clan_id() != clan) abort("The current clan does not match your prep. Check in relay.");
+    if (!combat_skill_available($skill[Check for photo booth supplies])) abort("The supply skill is unavailable or was already used.");
+    string page = use_skill($skill[Check for photo booth supplies]);
+    string t = dz_plain(page);
+    if (dz_enough(t)) print("This prop is already unlocked.", "green");
+    else if (dz_receipt(t,"pistol") || dz_receipt(t,"badge") || dz_receipt(t,"moustache")) print("Supply receipt confirmed.", "green");
+    else if (dz_primed(t)) print("Supply check registered. Win in relay and look for the clan supplies message.", "blue");
+    else abort("Could not verify the check. Inspect the fight in relay.");
+}
+void dz_start(boolean waive) {
+    dz_idle();
+    if (my_path() != $path[Zombie Slayer] || my_class() != $class[Zombie Master] || in_hardcore() || get_property("kingLiberated").to_boolean())
+        abort("[Don Zombie] Start a Softcore Zombie Slayer ascension first.");
+    if (get_auto_attack() != 0) abort("Use autoattack 0 first. An autoattack can kill the deputy before the check.");
+    if (get_property("auto_turbo").to_boolean()) abort("Use set auto_turbo = false before using this route.");
+    if (!waive && !dz_done(dz_state())) dz_need_booth();
+    if (!dz_current()) {
+        set_property("donZ_hunter",0);
+        set_property("donZ_hunterTurn",0);
+        set_property("donZ_pistol","waiting");
+        set_property("donZ_turn",0);
+        set_property("donZ_clan",get_clan_id());
+        set_property("donZ_run",dz_run_key());
+    }
+    if (waive && !dz_done(dz_state())) dz_record("waived");
+    dz_guard();
+    if (!dz_done(dz_state())) dz_list();
+    print("[Don Zombie] Run " + dz_run_key() + " | " + get_clan_name() + " | pistol " + dz_state() + " | " + pulls_remaining() + " pulls", "blue");
+}
+item [int] dz_openers() {
+    item [int] order;
+    order[0]=$item[mafia thumb ring];
+    order[1]=$item[replica bat-oomerang];
+    order[2]=$item[etched hourglass];
+    order[3]=$item[Buddy Bjorn];
+    return order;
+}
+boolean dz_has_pull(item it) {
+    if (storage_amount(it) < 1 || !is_unrestricted(it) || item_amount(it)+equipped_amount(it)>0) return false;
+    return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
+}
+void dz_status() {
+    print("Don Zombie 1.0  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
+    if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
+    if (dz_current()) {
+        print("Pinned clan #" + get_property("donZ_clan") + " | pistol " + dz_state() + " | last change at turn " + get_property("donZ_turn"));
+        int h = get_property("donZ_hunter").to_int();
+        if (h > 0) print("Highest observed hunter = " + (1212+h).to_monster() + " at turn " + get_property("donZ_hunterTurn"));
+        if (h == 7 && my_level() >= 8 && !dz_done(dz_state())) print("The deputy is next in sequence. Keep the list equipped in wandering zones.", "blue");
+    } else print("No local record for this ascension. Start before the deputy encounter.");
+    print("Opening candidates in storage, in priority order (up to three on day one)");
+    foreach i,it in dz_openers() if (dz_has_pull(it)) print("  " + it);
+    print("Quest stock in Hagnk's. The route checks needs as you play.");
+    foreach it in $items[smut orc keepsake box, pick-o-matic lockpicks, ring of detect boring doors, eleven-foot pole, goat cheese, wet stew, drum machine, killing jar, stone wool, book of matches, mohawk wig, star chart]
+        print("  " + it + " = " + storage_amount(it));
+    print("don_zombie run  |  don_zombie run pm  |  don_zombie help");
+}
+void dz_help() {
+    print("don_zombie status  -  current character, booth, pulls and progress");
+    print("don_zombie run [sc|tt|pm|sa|db|at]  -  run or resume. No class code leaves the prism to you.");
+    print("don_zombie finish pm  -  prism or choice 602 only. Substitute the desired class code.");
+    print("don_zombie prep  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
+    print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
+    print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
+    print("don_zombie test  -  offline tests only");
+}
+""",
+'dz_watch.ash': r"""// Local fight observer, installed only for the duration of this run.
+import <donz/dz_core.ash>
+void main(string event, string meta, string page) {
+    if (event != "COMBAT_ROUND" || !dz_current() || my_path() != $path[Zombie Slayer]) return;
+    int id = last_monster().id;
+    if (contains_text(meta, "Deputy Nick Soames")) id = 1220;
+    int lvl = dz_hunter_level(id);
+    if (lvl == 0) return;
+    boolean won = contains_text(page,"<!--WINWINWIN-->");
+    if (won && lvl > get_property("donZ_hunter").to_int()) {
+        set_property("donZ_hunter",lvl);
+        set_property("donZ_hunterTurn",my_turncount());
+        print("[Don Zombie] Hunter " + lvl + " defeated at turn " + my_turncount() + ".", "blue");
+    }
+    if (dz_done(dz_state())) return;
+    if (id == 1220) {
+        if (get_property("donZ_clan").to_int() != get_clan_id()) {
+            dz_record("unverified");
+            return;
+        }
+        dz_record(dz_next(dz_state(),page));
+    } else if (lvl > 8) dz_record("unverified");
+}
+""",
+}
+HEADER = """// Don Zombie 1.0 | generated companion for loathers/autoscend
+// Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
+// https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
+// https://creativecommons.org/licenses/by-nc-sa/4.0/
+// Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
+// verification, pull priorities, skill route, horde checks and prism controls.
+"""
+
+def once(body, old, new):
+    if body.count(old)!=1:
+        raise ValueError('Unexpected Autoscend version. Missing or ambiguous anchor '+repr(old[:80]))
+    return body.replace(old,new,1)
+
+def span(body, start, end, new):
+    if body.count(start)!=1:
+        raise ValueError('Unexpected Autoscend section '+start)
+    i=body.index(start)
+    j=body.index(end,i+len(start))
+    return body[:i]+new+body[j:]
+
+def build(s):
+    def read(p):
+        return (s/p).read_text(encoding='utf-8-sig')
+    main=read('autoscend.ash')
+    for dependency in ['c2t_megg.ash','c2t_apron.ash','autoscend/autoscend_header.ash']:
+        if not (s/dependency).is_file():
+            raise ValueError('Missing '+dependency+'. Install Autoscend and its dependencies via the gCLI.')
+    output={'donz/'+name:body for name,body in SRC.items() if name.endswith('.ash')}
+    main=once(main,'import <autoscend/autoscend_header.ash>', '''import <autoscend/autoscend_header.ash>
+import <donz/dz_core.ash>
+import <donz/dz_tools.ash>
+import <donz/dz_tests.ash>''')
+    def replace_module(path,name,body):
+        nonlocal main
+        new='donz/dz_'+name+'.ash'
+        main=once(main,'import <'+path+'>','import <'+new+'>')
+        output[new]=body
+    p='autoscend/combat/auto_combat.ash'
+    combat=read(p)
+    at='set_property("auto_diag_round", round);'
+    combat=once(combat,at,at+'\n'+SRC['dz_combat.inc'])
+    replace_module(p,'combat',combat)
+    p='autoscend/auto_acquire.ash'
+    acq=read(p)
+    acq=span(acq,'\tif(day == 1)\n\t{\n\t\tset_property("lightsOutAutomation", "1");','\t// do this regardless of day',SRC['dz_opener.inc']+'\n')
+    # During Ronin, use on-hand storage for item pulls. Leave the standard crafting,
+    # consumption, NPC and other Autoscend logic in place.
+    acq=once(acq,'boolean canPull(item it, boolean historical)\n{','''boolean canPull(item it, boolean historical)
+{
+    if (!can_interact() && storage_amount(it) < 1) return false;''')
+    acq=once(acq,'boolean pullXWhenHaveY(item it, int howMany, int whenHave)\n{','''boolean pullXWhenHaveY(item it, int howMany, int whenHave)
+{
+    if (!can_interact() && storage_amount(it) < howMany) return false;''')
+    replace_module(p,'acquire',acq)
+    p='autoscend/paths/zombie_slayer.ash'
+    path=span(read(p),'\tbuffer page = visit_url("campground.php?action=grave");','\n}',SRC['dz_skills.inc'])
+    if path.count('return my_hp() >= target;') == 2:
+        path=path.replace('return my_hp() >= target;','return my_mp() >= target;')
+    replace_module(p,'path',path)
+    p='autoscend/quests/level_13.ash'
+    tower=read(p)
+    at='if(get_property("auto_stayInRun").to_boolean())'
+    tower=once(tower,at,'''if (in_zombieSlayer()) {
+        if (get_property("questL13Final") != "step13")
+            abort("[Don Zombie] Could not confirm prism readiness. Check the tower in relay.");
+        dz_finish(get_property("donZ_goal"));
+        abort("[Don Zombie] Run complete. No new ascension started.");
+    }
+    '''+at)
+    replace_module(p,'tower',tower)
+    pre=read('autoscend/auto_pre_adv.ash')
+    pre=once(pre,'import<autoscend.ash>','import <don_zombie.ash>')
+    pre=once(pre,'auto_ghost_prep(place);','''auto_ghost_prep(place);
+    if (dz_window(my_level(),place.wanderers,dz_state())) {
+        if (equipped_item($slot[off-hand]) == $item[unstable fulminate] && place == $location[The Haunted Boiler Room])
+            abort("[Don Zombie] Boiler gear conflicts with the list. Resolve the deputy in other wandering zones first.");
+        if (!autoForceEquip($slot[off-hand],$item[photo booth supply list]))
+            abort("[Don Zombie] Could not lock the supply list. No next adventure.");
+    }''')
+    pre=once(pre,'ret = auto_pre_adventure();','''dz_guard();
+        ret = auto_pre_adventure();
+        // Catch even a bypass, late gear change or a level gained during preparation.
+        if (ret) dz_check_gear(my_location());''')
+    output['donz/dz_pre.ash']=pre
+    main=once(main,'scripts/autoscend/auto_pre_adv.ash','scripts/donz/dz_pre.ash')
+    main=span(main,'if (!get_property("auto_disableExcavator").to_boolean())','backupSetting("hpAutoRecovery",', '''backupSetting("spadingScript", "donz/dz_watch.ash");
+    ''')
+    main=once(main,'auto_getClanPhotoBoothDefaultItems();','// Our picks were made before day initialization.')
+    main=once(main,'auto_getClanPhotoBoothEffect("space",3);','// Leave other clans alone.')
+    main=once(main,'while(zataraClanmate());','// Skip the optional clan-hopping fortune consult.')
+    main=once(main,'initializeDay(my_daycount());','''dz_guard();
+    dz_booth();
+    initializeDay(my_daycount());''')
+    main=once(main,'boolean doTasks()\n{','''boolean doTasks()
+{
+    dz_guard();''')
+    main=once(main,'void main(string... input)','void dz_unused_upstream_entry(string... input)')
+    main=main[:main.index('void dz_unused_upstream_entry(')] + SRC['dz_main.inc']
+    output['don_zombie.ash']=main
+    return {p:HEADER+t for p,t in output.items()}
+
+def install(s,root,check):
+    files=build(s)
+    todo=[]
+    for rel,body in files.items():
+        path=root/rel
+        if path.is_symlink() or path.parent.is_symlink():
+            raise ValueError('Refusing to replace a symlink: '+str(path))
+        if path.exists():
+            old=path.read_text(encoding='utf-8')
+            if old==body: continue
+            if not old.startswith('// Don Zombie 1.0 | generated companion'):
+                raise ValueError('Unrecognized file, left untouched: '+str(path))
+        todo.append((path,body))
+    if check:
+        print('Autoscend layout OK. Would write',len(todo),'companion files in',root)
+        return
+    for path,body in todo:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        with tempfile.NamedTemporaryFile('w',encoding='utf-8',dir=path.parent,delete=False) as fp:
+            fp.write(body)
+        os.chmod(fp.name,0o644)
+        os.replace(fp.name,path)
+    print('Don Zombie ready in',root,'|',len(todo),'files written. Original Autoscend files unchanged.')
+    print('gCLI   don_zombie test   then   don_zombie status')
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--scripts',type=Path,help='KoLmafia scripts directory containing autoscend.ash')
+    p.add_argument('--check',action='store_true',help='Validate compatibility without writing')
+    p.add_argument('--output',type=Path,help='Stage the extension separately')
+    a=p.parse_args()
+    h=Path.home()
+    if a.scripts: s=a.scripts.expanduser().resolve()
+    else:
+        candidates=[Path.cwd()/'scripts',Path.cwd()/'data/scripts',h/'.kolmafia/scripts']
+        matches={x.resolve() for x in candidates if (x/'autoscend.ash').is_file()}
+        if len(matches)!=1: raise ValueError('Pass --scripts /path/to/KoLmafia/scripts. Found '+str(len(matches))+' matching installations.')
+        s=matches.pop()
+    install(s,a.output.expanduser().resolve() if a.output else s,a.check)
+
+if __name__=='__main__':
+    try: main()
+    except (OSError,ValueError) as e:
+        sys.exit('Stopped. '+str(e))

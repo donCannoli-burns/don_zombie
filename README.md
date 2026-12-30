@@ -1,0 +1,98 @@
+# Don Zombie 1.0.0
+
+A KoLmafia companion for **Softcore Zombie Slayer**. It runs Autoscend's quests, sets a short opening pull list and tries to earn the clan's Sheriff pistol contribution while you advance. Start each new ascension yourself. It never starts the next one.
+
+## Installation
+
+### Install from the KoLmafia gCLI
+
+Run this in a recent KoLmafia build.
+
+```
+git checkout donCannoli-burns/don_zombie
+```
+
+This repository declares [Autoscend](https://github.com/loathers/autoscend) in `dependencies.txt`. If automatic dependency installation is disabled and Autoscend is missing, run `git checkout loathers/autoscend` as well. Let the dependencies finish installing, then run `don_zombie test` and `don_zombie status`. These two commands spend no adventures.
+
+Use one installation method. A Git checkout includes the prebuilt ASH files. If you installed a standalone copy earlier, back up your edits and move the old `scripts/don_zombie.ash` and `scripts/donz/` outside the KoLmafia directory before switching to Git.
+
+### Optional standalone installation
+
+For a standalone installation, first install Autoscend and its dependencies. Download [install_don_zombie.py](install_don_zombie.py) and run it with Python 3. It reads your local Autoscend files, makes separate companion scripts and leaves the originals in place. No Python packages or network downloads are needed by the installer.
+
+```bash
+python3 ~/Downloads/install_don_zombie.py --scripts ~/.kolmafia/scripts
+```
+
+Change the installer path if you extracted it elsewhere. For another installation, point `--scripts` at the folder containing `autoscend.ash`. You can omit that option if the installer finds exactly one supported installation. Add `--check` for a dry run. If it reports a missing dependency, verify that Autoscend and both C2T scripts are installed in that same folder. If the installer reports an unexpected Autoscend version, stop and check compatibility.
+
+**Manual installation** — The included `scripts/` tree is prebuilt against loathers/autoscend revision `4ab529d119c2c3fe5b96d45d4cbb2f51f53d90ef`. With the matching upstream scripts installed, copy `scripts/don_zombie.ash` and `scripts/donz/` into your existing Mafia scripts directory. Keep the directory structure. Use one installation method. The prebuilt files still import Autoscend.
+
+## First run
+
+1. In KoLmafia, review Autoscend's relay settings, especially shopping, resource usage, end-of-day consumption and tower stops. **Running spends adventures and can use pulls, Meat, consumables, daily resources and booth picks.** The opening pull limit does not cap spending elsewhere.
+2. Manually ascend into Softcore Zombie Slayer. Finish any open intro choice. Join the clan you want to credit. Have a VIP Lounge key, an installed clan photo booth and a free prop pick or an existing supply list. Begin before the deputy fight, ideally on turn zero.
+3. Run these commands separately in the gCLI.
+
+```
+don_zombie test
+don_zombie status
+autoattack 0
+```
+
+Check the clan name, pull stock and booth counters. If you previously enabled turbo, use `set auto_turbo = false`. This companion skips turbo. Autoattack stays off until you change it.
+
+4. Pick one command. Repeat it when resuming after a stop or rollover.
+
+| Command | Result |
+| --- | --- |
+| `don_zombie run` | Quest through the tower, then leave the prism and final class to you. |
+| `don_zombie run pm` | Also attempt to release the king and finish as a Pastamancer. |
+| `don_zombie finish pm` | Attempt only the prism or the remaining class choice for this recorded run. |
+
+Use `sc`, `tt`, `pm`, `sa`, `db` or `at` for Seal Clubber, Turtle Tamer, Pastamancer, Sauceror, Disco Bandit or Accordion Thief. The class code applies only to that invocation. The script respects `auto_stayInRun`. It stops if the quest state or the live text of choice 602 is unexpected. A configured KoLmafia king-liberation script may still run. Use Autoscend's relay interrupt button for a planned pause. Keep the session exclusive while it runs.
+
+## Where the turns and pulls go
+
+- In the first 60 turns of day one, the opener tries at most three eligible items from Hagnk's, in order. It looks for a mafia thumb ring, replica bat-oomerang, etched hourglass and Buddy Bjorn. It skips gear already present and stops the opener at ten remaining pulls. It can finish the opener with fewer than three items. It does not fill gaps by purchasing these items.
+- A smut orc keepsake box is a separate bridge pull. Regular Autoscend quest, consumption and bedtime logic can use the remaining pulls. The companion limits the standard Ronin item pull helpers to stock already in storage. Other shopping and Meat use remain possible.
+- Skill buying targets Insatiable Hunger, Plague Claws and Ravenous Pounce in that order when offered, then finishes Anger and Master. Horde restoration checks minions. The route keeps normal questing while waiting for hunters, with no dedicated deputy farming loop.
+- Before the contribution, the script prioritizes the supply list, then the fake arrow-through-the-head and astronaut helmet as prop picks allow. It uses an early Towering Muscles if possible and spends remaining effect picks on Wild and Westy! It skips additional booth setup once the contribution is resolved or waived.
+
+## Protecting the contribution
+
+The deputy follows the earlier hunters. The script tries to defeat those hunters in order. Starting at level 8 it forces the list into the off-hand in zones marked for wanderers until the pistol is resolved. It checks the pinned clan and puts Check for photo booth supplies before the normal attack against Deputy Nick Soames & Earl. A qualifying win contributes to the clan unlock. A successful check by itself does not establish a win.
+
+Use `don_zombie status` to inspect the local record. It tracks fights seen during this script's runs. It cannot reconstruct earlier manual play or read the exact clan-wide progress. The script temporarily uses the spadingScript slot for combat observations, so a normal observer such as Excavator will not run during that period. Autoscend's setting restoration runs on normal exits and handled aborts. If the client crashes, check that your usual scripts are restored before resuming.
+
+| Status | What to do |
+| --- | --- |
+| waiting | Keep questing. If gear conflicts, resolve the conflict before continuing. |
+| requested / primed | The check was requested or acknowledged. If stopped, inspect the open fight in relay before issuing another command. |
+| donated | The victory included a matching pistol supply message for the pinned clan. Continue the run. |
+| unlocked | KoL says the clan has enough supplies. Continue the run. |
+| unverified | Inspect the session log and booth. The script will not count an unconfirmed win as a donation. |
+| waived | You chose to skip the remaining pistol check for this ascension. |
+
+If the deputy fight is open with the list equipped and the check still available, use `don_zombie check` before attacking. If you have no skill, avoid attacking and inspect the fight in relay. After a confirmed escape or loss where the encounter is still available, use `don_zombie retry` and then resume. A defeated deputy cannot be retried that ascension. If you already defeated the deputy manually or accept an unverified result, `don_zombie waive` releases the check for this ascension only. It does not grant or record a donation. Then resume with your preferred run command.
+
+## The other Sheriff props
+
+The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Chester in Hobopolis. Coordinate the boss with your clan. This script does not open a dungeon, start a boss fight or take loot.
+
+1. In the correct clan, disable autoattack and run `don_zombie prep`. This can spend a prop pick and unequip a two-handed weapon. Check your weapon, buffs and survivability before starting.
+2. Start the agreed fight manually. Before attacking, run `don_zombie check`. This sends the supply skill and checks the response. The boss can act that round.
+3. Finish the fight in relay and confirm the supply message. This helper does not track the final raid receipt. Once the clan has unlocked a prop, claim it separately at the booth with an available prop pick.
+
+## Maintenance and scope
+
+For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Its character preferences begin with `donZ_`.
+
+KoLmafia r29552 verified the main script, pre-adventure hook and observer. Twenty embedded tests passed. Twenty additional assertions ran in a simulated KoLmafia character and combat session, including a pre-existing attack order, missing list, wrong clan, missing receipt and ascension change. The tests used synthetic combat pages. No live ascension, booth visit, raid, pull, prism choice or speed benchmark was performed. Route performance depends on your account, gear, skill points, resources and upstream scripts. Watch the first run, especially the deputy.
+
+### References and license
+
+- [Autoscend source and setup](https://github.com/loathers/autoscend) and [tested revision](https://github.com/loathers/autoscend/tree/4ab529d119c2c3fe5b96d45d4cbb2f51f53d90ef)
+- [Zombie Slayer](https://wiki.kingdomofloathing.com/Zombie_Slayer), [Check for photo booth supplies](https://wiki.kingdomofloathing.com/Check_for_photo_booth_supplies), [Behind the Gash](https://wiki.kingdomofloathing.com/Behind_the_Gash)
+
+Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, pre-adventure gear, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
