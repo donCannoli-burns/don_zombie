@@ -104,10 +104,12 @@ boolean dz_has_pull(item it) {
     if (storage_amount(it) < 1 || !is_unrestricted(it) || item_amount(it)+equipped_amount(it)>0) return false;
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
+void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.1  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_war_status();
     dz_cod_status();
     dz_bath_status();
     dz_train_status();

@@ -924,7 +924,20 @@ void dz_tests() {
     dz_expect(dz_cod_bonus("5cold res",speed)=="5cold res" && contains_text(dz_cod_bonus("5cold res",frost),"bonus"),"consider cold resistance when supported");
     dz_expect(contains_text(dz_cod_bonus("100 init",fast),"bonus") && contains_text(dz_cod_bonus("250pool skill",billiards),"bonus"),"initiative and pool candidates");
     dz_expect(!dz_cod_page("no sockets"),"reject missing socket forms");
-    print("[Don Zombie] PASS. All 83 offline checks passed.", "green");
+    // The Arena is reachable initially on the frat side. The other initial
+    // tasks (junkyard and lighthouse) were complete at 1,319 flyer ML.
+    dz_expect(dz_arena_only("fratboy",0,31,6) && dz_flyer_try(1319,true,0),"turn 399 Arena stall");
+    dz_expect(!dz_arena_only("fratboy",0,31,2) && !dz_arena_only("fratboy",0,31,4),"let lighthouse and junkyard go first");
+    dz_expect(dz_arena_only("fratboy",63,31,6) && !dz_arena_only("fratboy",64,31,6),"respect orchard unlock");
+    dz_expect(dz_arena_only("fratboy",191,31,14) && !dz_arena_only("fratboy",192,31,14),"respect nuns unlock");
+    dz_expect(dz_arena_only("fratboy",457,63,30) && !dz_arena_only("fratboy",458,63,30),"respect planned farm");
+    dz_expect(!dz_arena_only("hippy",457,63,31) && dz_arena_only("hippy",458,63,31),"hippy Arena unlock");
+    dz_expect(!dz_arena_only("fratboy",0,6,6) && !dz_arena_only("fratboy",0,31,7),"skipped and completed Arena");
+    dz_expect(!dz_arena_only("fratboy",1000,31,30) && !dz_arena_only("unknown",0,31,6),"no boss or unknown-side override");
+    dz_expect(dz_war_flyer("fratboy")==$item[rock band flyers] && dz_war_flyer("hippy")==$item[jam band flyers],"correct band per uniform");
+    dz_expect(dz_flyer_try(9999,true,1) && !dz_flyer_try(10000,true,0),"leave turn-in to the war quest");
+    dz_expect(!dz_flyer_try(1319,false,0) && !dz_flyer_try(1319,true,2),"missing flyers and stalled flyer attempts");
+    print("[Don Zombie] PASS. All 94 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1027,10 +1040,12 @@ boolean dz_has_pull(item it) {
     if (storage_amount(it) < 1 || !is_unrestricted(it) || item_amount(it)+equipped_amount(it)>0) return false;
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
+void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.1  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_war_status();
     dz_cod_status();
     dz_bath_status();
     dz_train_status();
@@ -1292,6 +1307,89 @@ string [int,string] dz_train_tasks(string [int,string] tasks, string phase) {
     return ordered;
 }
 """,
+'dz_war.ash': r"""// Zombie Slayer's task list can finish with the Arena still blocking the war.
+// Run only after the regular quest, softblock and leveling tasks all declined.
+item dz_war_flyer(string side) {
+    return side == "fratboy" ? $item[rock band flyers] : $item[jam band flyers];
+}
+void dz_war_status() {
+    if (my_path() != $path[Zombie Slayer] || internalQuestStatus("questL12War") != 1) return;
+    string side = auto_warSide();
+    item flyers = dz_war_flyer(side);
+    print("[Don Zombie] Island war | " + side + " | defeated " + (1000-auto_warEnemiesRemaining()) +
+        "/1000 | sidequests " + auto_warSideQuestsDone() + "/6 | Arena " + get_property("sidequestArenaCompleted") +
+        " | " + flyers + " " + item_amount(flyers) + " | flyer ML " + get_property("flyeredML").to_int() +
+        "/10000" + (get_property("auto_ignoreFlyer").to_boolean() ? " (ignored)" : ""));
+}
+// Autoscend numbers WarPlan bits in unlock order for each uniform. The first
+// three quests are always accessible. Preserve every other reachable wait.
+boolean dz_arena_only(string side, int defeated, int planned, int completed) {
+    if (defeated < 0 || defeated >= 1000 || (side != "fratboy" && side != "hippy")) return false;
+    int reached = defeated < 64 ? 7 : (defeated < 192 ? 15 : (defeated < 458 ? 31 : 63));
+    int arena = side == "fratboy" ? 1 : 32;
+    return (planned & reached & (~completed)) == arena;
+}
+// Counters last only for this script invocation. New flyer credit reopens
+// the option, including credit gained while doing unlocked sidequests.
+int dz_flyer_score = -1;
+int dz_flyer_misses = 0;
+int dz_field_remaining = -1;
+int dz_field_misses = 0;
+boolean dz_flyer_try(int score, boolean stocked, int misses) {
+    return stocked && score >= 0 && score < 10000 && misses < 2;
+}
+boolean dz_war_recover() {
+    if (!dz_current() || my_path() != $path[Zombie Slayer] || my_level() < 13 ||
+        internalQuestStatus("questL12War") != 1 || get_property("warProgress") == "finished" ||
+        get_property("_auto_doneToday").to_boolean() || !auto_unreservedAdvRemaining() ||
+        my_inebriety() > inebriety_limit()) return false;
+    dz_guard();
+    dz_idle();
+    string side = auto_warSide();
+    int remaining = auto_warEnemiesRemaining();
+    int score = get_property("flyeredML").to_int();
+    if (get_property("auto_ignoreFlyer").to_boolean() || get_property("sidequestArenaCompleted") != "none" ||
+        score >= 10000 || !dz_arena_only(side,1000-remaining,bitmask_from_warplan(auto_bestWarPlan()),
+            bitmask_from_warplan(auto_warSideQuestsState()))) {
+        dz_war_status();
+        abort("[Don Zombie] War still active with no eligible task. Check the island and quest log before resuming.");
+    }
+    if (score != dz_flyer_score) dz_flyer_misses = 0;
+    dz_flyer_score = score;
+    if (remaining != dz_field_remaining) dz_field_misses = 0;
+    dz_field_remaining = remaining;
+    if (dz_flyer_try(score,item_amount(dz_war_flyer(side)) > 0,dz_flyer_misses)) {
+        print("[Don Zombie] Arena is holding up the battlefield. Checking free fights and the turn cost of flyering (" + score + "/10000).", "blue");
+        int turns = my_turncount();
+        int adv = my_adventures();
+        // This helper tries free fights first, then compares the cost of a
+        // scaling zone against the battlefield turns saved by the Arena.
+        boolean acted = L12_lastDitchFlyer();
+        dz_idle();
+        int after = get_property("flyeredML").to_int();
+        if (acted || turns != my_turncount() || adv != my_adventures() || score != after) {
+            if (after <= score) dz_flyer_misses++;
+            else dz_flyer_misses = 0;
+            print("[Don Zombie] Arena flyer ML " + score + " -> " + after + "/10000");
+            return true;
+        }
+    }
+    // Don't change auto_ignoreFlyer. Later orchard or nuns fights can still
+    // earn credit. Return to normal routing after one battlefield encounter.
+    dz_guard();
+    if (!auto_unreservedAdvRemaining() || get_property("_auto_doneToday").to_boolean()) return false;
+    if (dz_field_misses >= 3)
+        abort("[Don Zombie] No verified battlefield progress in three attempts. Check the island map and uniform in relay.");
+    location field = side == "fratboy" ? $location[The Battlefield (Frat Uniform)] : $location[The Battlefield (Hippy Uniform)];
+    print("[Don Zombie] No useful flyer fight. Continuing on " + field + " | " + remaining + " enemies left.", "blue");
+    equipWarOutfit();
+    if (!autoAdv(1,field)) abort("[Don Zombie] Battlefield adventure failed. Check the island map and uniform in relay.");
+    dz_idle();
+    if (auto_warEnemiesRemaining() >= remaining) dz_field_misses++;
+    else dz_field_misses = 0;
+    return true;
+}
+""",
 'dz_watch.ash': r"""// Local fight observer, installed only for the duration of this run.
 import <donz/dz_core.ash>
 import <donz/dz_diner.ash>
@@ -1354,6 +1452,7 @@ import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
 import <donz/dz_tools.ash>
+import <donz/dz_war.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>''')
     def replace_module(path,name,body):
@@ -1453,9 +1552,12 @@ import <donz/dz_tests.ash>''')
     ''')
     main=once(main,'auto_checkTrainSet();','dz_train_route();')
     main=once(main,'foreach i,task_function,condition_function in task_order[task_path]',
-        'string [int,string] tasks = dz_train_tasks(task_order[task_path],dz_train_phase());\n\tforeach i,task_function,condition_function in tasks')
+        'boolean dz_checked_war = false;\n\tstring [int,string] tasks = dz_train_tasks(task_order[task_path],dz_train_phase());\n\tforeach i,task_function,condition_function in tasks')
     main=once(main,'boolean result = call boolean task_function();',
-        'if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;\n            boolean result = call boolean task_function();')
+        'if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;\n            if (task_function == "L12_islandWar") dz_checked_war = true;\n            boolean result = call boolean task_function();')
+    # Only recover if every normal task declined. Keep upstream task data intact.
+    at='return false;\n}\n\nboolean doTasks()'
+    main=once(main,at,at.replace('return false;', 'return dz_checked_war && dz_war_recover();'))
     main=once(main,'auto_getClanPhotoBoothDefaultItems();','// Our picks were made before day initialization.')
     main=once(main,'auto_getClanPhotoBoothEffect("space",3);','// Leave other clans alone.')
     main=once(main,'while(zataraClanmate());','// Skip the optional clan-hopping fortune consult.')

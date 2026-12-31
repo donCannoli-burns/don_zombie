@@ -21,6 +21,7 @@ import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
 import <donz/dz_tools.ash>
+import <donz/dz_war.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>
 import <donz/dz_combat.ash>		//this file contains its own header. so it needs to be imported early
@@ -1870,6 +1871,7 @@ boolean process_tasks()
 		task_path = "default";
 	}
 
+	boolean dz_checked_war = false;
 	string [int,string] tasks = dz_train_tasks(task_order[task_path],dz_train_phase());
 	foreach i,task_function,condition_function in tasks
 	{
@@ -1877,6 +1879,7 @@ boolean process_tasks()
 		if (condition_function == "" || (call boolean condition_function()))
 		{
 			if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;
+            if (task_function == "L12_islandWar") dz_checked_war = true;
             boolean result = call boolean task_function();
 			if (result)
 			{
@@ -1885,7 +1888,7 @@ boolean process_tasks()
 		}
 	}
 
-	return false;
+	return dz_checked_war && dz_war_recover();
 }
 
 boolean doTasks()

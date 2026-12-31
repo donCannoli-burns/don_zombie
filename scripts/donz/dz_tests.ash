@@ -142,5 +142,18 @@ void dz_tests() {
     dz_expect(dz_cod_bonus("5cold res",speed)=="5cold res" && contains_text(dz_cod_bonus("5cold res",frost),"bonus"),"consider cold resistance when supported");
     dz_expect(contains_text(dz_cod_bonus("100 init",fast),"bonus") && contains_text(dz_cod_bonus("250pool skill",billiards),"bonus"),"initiative and pool candidates");
     dz_expect(!dz_cod_page("no sockets"),"reject missing socket forms");
-    print("[Don Zombie] PASS. All 83 offline checks passed.", "green");
+    // The Arena is reachable initially on the frat side. The other initial
+    // tasks (junkyard and lighthouse) were complete at 1,319 flyer ML.
+    dz_expect(dz_arena_only("fratboy",0,31,6) && dz_flyer_try(1319,true,0),"turn 399 Arena stall");
+    dz_expect(!dz_arena_only("fratboy",0,31,2) && !dz_arena_only("fratboy",0,31,4),"let lighthouse and junkyard go first");
+    dz_expect(dz_arena_only("fratboy",63,31,6) && !dz_arena_only("fratboy",64,31,6),"respect orchard unlock");
+    dz_expect(dz_arena_only("fratboy",191,31,14) && !dz_arena_only("fratboy",192,31,14),"respect nuns unlock");
+    dz_expect(dz_arena_only("fratboy",457,63,30) && !dz_arena_only("fratboy",458,63,30),"respect planned farm");
+    dz_expect(!dz_arena_only("hippy",457,63,31) && dz_arena_only("hippy",458,63,31),"hippy Arena unlock");
+    dz_expect(!dz_arena_only("fratboy",0,6,6) && !dz_arena_only("fratboy",0,31,7),"skipped and completed Arena");
+    dz_expect(!dz_arena_only("fratboy",1000,31,30) && !dz_arena_only("unknown",0,31,6),"no boss or unknown-side override");
+    dz_expect(dz_war_flyer("fratboy")==$item[rock band flyers] && dz_war_flyer("hippy")==$item[jam band flyers],"correct band per uniform");
+    dz_expect(dz_flyer_try(9999,true,1) && !dz_flyer_try(10000,true,0),"leave turn-in to the war quest");
+    dz_expect(!dz_flyer_try(1319,false,0) && !dz_flyer_try(1319,true,2),"missing flyers and stalled flyer attempts");
+    print("[Don Zombie] PASS. All 94 offline checks passed.", "green");
 }

@@ -1,4 +1,4 @@
-# Don Zombie 1.4.0
+# Don Zombie 1.4.1
 
 A KoLmafia companion for **Softcore Zombie Slayer**. It runs Autoscend's quests, sets a short opening pull list and tries to earn the clan's Sheriff pistol contribution while you advance. Start each new ascension yourself. It never starts the next one.
 
@@ -80,6 +80,14 @@ Use `sc`, `tt`, `pm`, `sa`, `db` or `at` for Seal Clubber, Turtle Tamer, Pastama
 - Skill buying targets Insatiable Hunger, Plague Claws and Ravenous Pounce in that order when offered, then finishes Anger and Master. Horde restoration checks minions. The route keeps normal questing while waiting for hunters, with no dedicated deputy farming loop.
 - Before the contribution, the script prioritizes the supply list, then the fake arrow-through-the-head and astronaut helmet as prop picks allow. It uses an early Towering Muscles if possible and spends remaining effect picks on Wild and Westy! It skips additional booth setup once the contribution is resolved or waived.
 
+## Island War recovery
+
+If the old route stopped at level 13 with adventures left and a message about still flyering, update with `git update donCannoli-burns-don_zombie`. Run `don_zombie test`, then `don_zombie status` and resume with your usual `don_zombie run` or `don_zombie run pm`. You can resume the same ascension. A confirmed Sheriff contribution stays recorded.
+
+During the war, status reports your side, enemy count, completed sidequests, Arena state, band flyers in inventory and flyer ML toward 10,000. If every regular task declines and the Arena is the only reachable planned sidequest blocking the battlefield, Don Zombie checks for free fights. Autoscend can also take a scaling fight if its estimated flyer cost fits the expected battlefield savings.
+
+If no suitable fight is available, the correct flyers are missing or two attempts add no flyer ML, the fallback takes one battlefield encounter in the selected uniform. The whole task list runs again so newly reachable sidequests and the normal Arena turn-in can proceed. New flyer credit clears the missed-attempt count. The fallback leaves `auto_ignoreFlyer` unchanged and never sets casualty counts. It stops on a failed battlefield adventure or three consecutive fallback encounters without confirmed battlefield progress. Check the island map, uniform and quest log if that happens.
+
 ## Getting three hunter brains with the model train set
 
 The ideal sequence is **fight a hunter on Coal Hopper, then reach Trackside Diner on the next combat**. The fight gives one hunter brain and the powered Diner can give two copies. The Diner can also copy a brain from an earlier stop if no other eligible food has dropped. Hunter brains grant skill points when eaten. Boss brains remain useful food. The train planner only targets hunter brains.
@@ -150,7 +158,7 @@ The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Ches
 
 For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Its character preferences begin with `donZ_`.
 
-KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 83 embedded tests include Codpiece presets, free pulls, Maximizer goals, ML limits, costs, train layouts, cooldowns and reward parsing. Simulated Codpiece tests covered returning all three free pulls, repeat runs, all four presets, incomplete responses, refused changes and in-run equipment scoring. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, socket edit, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
+KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 94 embedded tests include Island War routing, Codpiece presets, free pulls, Maximizer goals, ML limits, costs, train layouts, cooldowns and reward parsing. An offline replay reproduced the level 13 stall at 1,319 flyer ML. With simulated encounters and sidequest hand-ins, both the Arena and battlefield fallback routes reached the war boss. Simulated Codpiece tests covered returning all three free pulls, repeat runs, all four presets, incomplete responses, refused changes and in-run equipment scoring. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, socket edit, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
 
 ### References and license
 
@@ -159,4 +167,4 @@ KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 8
 - [Zombie Slayer strategy](https://wiki.kingdomofloathing.com/Zombie_Slayer/Strategy) and [Model train set stations and rules](https://wiki.kingdomofloathing.com/Play_with_your_train)
 - [Zombie Slayer](https://wiki.kingdomofloathing.com/Zombie_Slayer), [Check for photo booth supplies](https://wiki.kingdomofloathing.com/Check_for_photo_booth_supplies), [Behind the Gash](https://wiki.kingdomofloathing.com/Behind_the_Gash)
 
-Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, workshed routing, Codpiece prep, pre-adventure gear, Blood Bath decisions, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
+Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, workshed routing, Island War recovery, Codpiece prep, pre-adventure gear, Blood Bath decisions, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
