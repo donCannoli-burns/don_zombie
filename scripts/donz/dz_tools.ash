@@ -1,9 +1,9 @@
-// Don Zombie 1.3 | generated companion for loathers/autoscend
+// Don Zombie 1.4 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 // User-facing tools. Setup always borrows from the character's current clan.
 void dz_idle() {
     if (current_round() > 0 || handling_choice() || in_multi_fight() || choice_follows_fight() || fight_follows_choice())
@@ -105,9 +105,10 @@ boolean dz_has_pull(item it) {
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
 void dz_status() {
-    print("Don Zombie 1.3  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_cod_status();
     dz_bath_status();
     dz_train_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
@@ -128,7 +129,8 @@ void dz_help() {
     print("don_zombie status  -  current character, booth, pulls and progress");
     print("don_zombie run [sc|tt|pm|sa|db|at]  -  run or resume. No class code leaves the prism to you.");
     print("don_zombie finish pm  -  prism or choice 602 only. Substitute the desired class code.");
-    print("don_zombie prep  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
+    print("don_zombie prep [items|pool|cold|init] [sim]  -  aftercore Codpiece setup and checks. Add sim to preview.");
+    print("don_zombie prep raid  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
     print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");

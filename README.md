@@ -1,4 +1,4 @@
-# Don Zombie 1.3.0
+# Don Zombie 1.4.0
 
 A KoLmafia companion for **Softcore Zombie Slayer**. It runs Autoscend's quests, sets a short opening pull list and tries to earn the clan's Sheriff pistol contribution while you advance. Start each new ascension yourself. It never starts the next one.
 
@@ -27,6 +27,27 @@ python3 ~/Downloads/install_don_zombie.py --scripts ~/.kolmafia/scripts
 Change the installer path if you extracted it elsewhere. For another installation, point `--scripts` at the folder containing `autoscend.ash`. You can omit that option if the installer finds exactly one supported installation. Add `--check` for a dry run. If it reports a missing dependency, verify that Autoscend and both C2T scripts are installed in that same folder. If the installer reports an unexpected Autoscend version, stop and check compatibility.
 
 **Manual installation** — The included `scripts/` tree is prebuilt against loathers/autoscend revision `4ab529d119c2c3fe5b96d45d4cbb2f51f53d90ef`. With the matching upstream scripts installed, copy `scripts/don_zombie.ash` and `scripts/donz/` into your existing Mafia scripts directory. Keep the directory structure. Use one installation method. The prebuilt files still import Autoscend.
+
+## Before ascending
+
+Run `don_zombie prep sim` in aftercore to preview all five sockets. Then choose **one** of the following commands. Each loads the Eternity Codpiece, checks the result, prints a readiness report and stops for **manual ascension**.
+
+| gCLI command | Target gems | Benefit while worn |
+| --- | --- | --- |
+| `don_zombie prep` | 5 massive gemstones | +50% item drops |
+| `don_zombie prep pool` | 3 massive gemstones and 2 giant pearls | +30% item drops and +2 pool skill |
+| `don_zombie prep cold` | 3 massive gemstones and 2 glacial sapphires | +30% item drops and +4 cold resistance |
+| `don_zombie prep init` | 3 massive gemstones and 2 big bumboozer marbles | +30% item drops and +22% initiative |
+
+I recommend five massive gemstones for the general route. They help across several quest drop checks in a single accessory slot. Use the pearl mix if the Haunted Billiards Room tends to cost you extra visits. Append `sim` to any preset to preview it, for example `don_zombie prep pool sim`. Each invocation defaults to the item preset unless you name a different one.
+
+- **Free pulls** — Blood cubic zirconia, Peridot of Peril and Heartstone come along separately. Prep returns mounted copies to inventory, even when you have no replacements. It never uses them to fill gaps or budgets regular pulls for them.
+- **Inventory** — Put the desired gems and Codpiece in inventory or leave them mounted and the Codpiece equipped. Prep keeps matches in place. When short, it reports the deficit and fills from available massive gemstones, giant pearls, glacial sapphires and big bumboozer marbles in that order. It keeps unrelated gems in spare sockets where possible. It never buys, sells, pulls, takes from the closet, uses a booth pick or spends an adventure. The preview does not open the decorator or change gear.
+- **Checks** — Review the clan, booth, train mode, Blood Bath cap, free pulls, up to three potential opening pulls and bridge box. These reflect current stock and counters. The script checks actual pull eligibility during the run. The planned bonuses describe the proposed gems. The separate accessory simulation uses your **current** gear, effects and mounted gems, so the two lines can differ during preview. This is a gear check, without a turn-count forecast.
+- **Recovery** — Loading requires an idle aftercore session with the king freed. Each change checks the decoration page, the matching KoLmafia socket and the inventory count. If a response cannot be confirmed, the script stops. Earlier changes can remain. Inspect your Codpiece in relay, refresh your inventory and preview again. Rerunning the same preset keeps matching sockets.
+- **During the run** — `don_zombie status` reports the sockets. The Maximizer considers the Codpiece when its loaded bonuses help an objective, including item drops, initiative, resistance and pool skill. The pearl mix adds a pool skill goal in the Haunted Billiards Room. Other required gear, explicit exclusions and the Sheriff supply list still apply.
+
+**Upgrading from 1.3** — The old raid setup command is now `don_zombie prep raid`. Update any aliases that used plain `prep` for Mayor Ghost or Chester.
 
 ## First run
 
@@ -121,7 +142,7 @@ If the deputy fight is open with the list equipped and the check still available
 
 The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Chester in Hobopolis. Coordinate the boss with your clan. This script does not open a dungeon, start a boss fight or take loot.
 
-1. In the correct clan, disable autoattack and run `don_zombie prep`. This can spend a prop pick and unequip a two-handed weapon. Check your weapon, buffs and survivability before starting.
+1. In the correct clan, disable autoattack and run `don_zombie prep raid`. This can spend a prop pick and unequip a two-handed weapon. Check your weapon, buffs and survivability before starting.
 2. Start the agreed fight manually. Before attacking, run `don_zombie check`. This sends the supply skill and checks the response. The boss can act that round.
 3. Finish the fight in relay and confirm the supply message. This helper does not track the final raid receipt. Once the clan has unlocked a prop, claim it separately at the booth with an available prop pick.
 
@@ -129,12 +150,13 @@ The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Ches
 
 For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Its character preferences begin with `donZ_`.
 
-KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 69 embedded tests include ML limits, costs, train layouts, cooldowns and reward parsing. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
+KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 83 embedded tests include Codpiece presets, free pulls, Maximizer goals, ML limits, costs, train layouts, cooldowns and reward parsing. Simulated Codpiece tests covered returning all three free pulls, repeat runs, all four presets, incomplete responses, refused changes and in-run equipment scoring. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, socket edit, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
 
 ### References and license
 
 - [Autoscend source and setup](https://github.com/loathers/autoscend) and [tested revision](https://github.com/loathers/autoscend/tree/4ab529d119c2c3fe5b96d45d4cbb2f51f53d90ef)
+- [Decorate Your Eternity Codpiece](https://wiki.kingdomofloathing.com/Decorate_Your_Eternity_Codpiece) and [Loathers’ Codpiece analysis](https://loathers.net/analysis/2026-01-eternity-codpiece/)
 - [Zombie Slayer strategy](https://wiki.kingdomofloathing.com/Zombie_Slayer/Strategy) and [Model train set stations and rules](https://wiki.kingdomofloathing.com/Play_with_your_train)
 - [Zombie Slayer](https://wiki.kingdomofloathing.com/Zombie_Slayer), [Check for photo booth supplies](https://wiki.kingdomofloathing.com/Check_for_photo_booth_supplies), [Behind the Gash](https://wiki.kingdomofloathing.com/Behind_the_Gash)
 
-Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, workshed routing, pre-adventure gear, Blood Bath decisions, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
+Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, workshed routing, Codpiece prep, pre-adventure gear, Blood Bath decisions, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.

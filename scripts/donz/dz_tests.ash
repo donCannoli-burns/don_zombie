@@ -1,9 +1,9 @@
-// Don Zombie 1.3 | generated companion for loathers/autoscend
+// Don Zombie 1.4 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 // Pure tests. No requests, writes, equipment changes or adventures.
 void dz_expect(boolean pass, string test) {
     if (!pass) abort("[Don Zombie] Test failed: " + test);
@@ -101,5 +101,46 @@ void dz_tests() {
     string [int,string] safe = dz_train_tasks(tasks,"protect");
     dz_expect(count(safe)==4 && safe[1,"L3_tavern"]=="otherCondition" && safe[2,"L8_trapperQuest"]=="testCondition","preserve quest conditions and no extra fights");
     dz_expect(dz_train_tasks(tasks,"coal")[1,"L8_trapperQuest"]=="testCondition" && dz_train_tasks(tasks,"")[2,"L3_tavern"]=="otherCondition","coal and normal order");
-    print("[Don Zombie] PASS. All 69 offline checks passed.", "green");
+    item [int] mounted;
+    mounted[1] = $item[blood cubic zirconia];
+    mounted[2] = $item[Peridot of Peril];
+    mounted[3] = $item[Heartstone];
+    mounted[4] = $item[massive gemstone];
+    mounted[5] = $item[none];
+    int [item] bag;
+    bag[$item[massive gemstone]] = 4;
+    bag[$item[giant pearl]] = 2;
+    bag[$item[glacial sapphire]] = 2;
+    bag[$item[big bumboozer marble]] = 2;
+    item [int] speed = dz_plan_cod("items",mounted,bag);
+    dz_expect(dz_copies(speed,$item[massive gemstone])==5 && dz_cod_mod(speed,"Item Drop")==50,"five massive gemstones including one already mounted");
+    item [int] billiards = dz_plan_cod("pool",mounted,bag);
+    dz_expect(billiards[4] == mounted[4] && dz_cod_mod(billiards,"Item Drop")==30 && dz_cod_mod(billiards,"Pool Skill")==2,"pool preset and socket retention");
+    item [int] frost = dz_plan_cod("cold",mounted,bag);
+    dz_expect(dz_cod_mod(frost,"Item Drop")==30 && dz_cod_mod(frost,"Cold Resistance")==4,"cold preset");
+    item [int] fast = dz_plan_cod("init",mounted,bag);
+    dz_expect(dz_cod_mod(fast,"Item Drop")==30 && dz_cod_mod(fast,"Initiative")==22,"initiative preset");
+    dz_expect(bag[$item[massive gemstone]]==4 && mounted[1]==$item[blood cubic zirconia],"preview leaves inputs intact");
+    int [item] spares;
+    spares[$item[blood cubic zirconia]] = 1;
+    spares[$item[Peridot of Peril]] = 1;
+    spares[$item[Heartstone]] = 1;
+    item [int] partial = dz_plan_cod("items",mounted,spares);
+    dz_expect(dz_copies(partial,$item[none])==4 && partial[4]==mounted[4],"automatic pulls stay loose even without replacements");
+    item [int] again = dz_plan_cod("pool",billiards,spares);
+    boolean same = true;
+    for i from 1 to 5 if (again[i]!=billiards[i]) same=false;
+    dz_expect(same,"repeat prep keeps all matching sockets in place");
+    mounted[2]=$item[steely marble];
+    spares[$item[giant pearl]]=1;
+    partial = dz_plan_cod("items",mounted,spares);
+    dz_expect(partial[2]==mounted[2] && dz_copies(partial,$item[giant pearl])==1 && dz_copies(partial,$item[none])==2,"preserve other gems if short");
+    string boosted = dz_cod_bonus("1.5item, meat",speed);
+    dz_expect(contains_text(boosted,"+1bonus The Eternity Codpiece") && dz_cod_bonus(boosted,speed)==boosted,"one candidate for positive item goals");
+    dz_expect(dz_cod_bonus("-item, -5ml, -tie",speed)=="-item, -5ml, -tie","ignore negative goals");
+    dz_expect(dz_cod_bonus("item, -equip The Eternity Codpiece",speed)=="item, -equip The Eternity Codpiece","honor exclusions");
+    dz_expect(dz_cod_bonus("5cold res",speed)=="5cold res" && contains_text(dz_cod_bonus("5cold res",frost),"bonus"),"consider cold resistance when supported");
+    dz_expect(contains_text(dz_cod_bonus("100 init",fast),"bonus") && contains_text(dz_cod_bonus("250pool skill",billiards),"bonus"),"initiative and pool candidates");
+    dz_expect(!dz_cod_page("no sockets"),"reject missing socket forms");
+    print("[Don Zombie] PASS. All 83 offline checks passed.", "green");
 }

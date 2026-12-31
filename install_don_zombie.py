@@ -9,6 +9,129 @@ import tempfile
 # Local adaptation of loathers/autoscend. CC BY-NC-SA 4.0.
 # https://github.com/loathers/autoscend | https://creativecommons.org/licenses/by-nc-sa/4.0/
 SRC = {
+'dz_cod.ash': r"""// A plan is a multiset. Keep matches in their original sockets, including
+// duplicates, and fill empty slots before displacing unrelated gems.
+slot dz_socket(int n) { return to_slot("codpiece" + n); }
+item [int] dz_mounted() {
+    item [int] gems;
+    for i from 1 to 5 gems[i] = equipped_item(dz_socket(i));
+    return gems;
+}
+boolean dz_separate(item gem) {
+    return $items[blood cubic zirconia,Peridot of Peril,Heartstone] contains gem;
+}
+item dz_mix(string profile) {
+    switch (profile) {
+        case "pool": return $item[giant pearl];
+        case "cold": return $item[glacial sapphire];
+        case "init": return $item[big bumboozer marble];
+    }
+    return $item[massive gemstone];
+}
+int dz_copies(item [int] gems, item it) {
+    int n = 0;
+    foreach i,gem in gems if (gem == it) n++;
+    return n;
+}
+item [int] dz_plan_cod(string profile, item [int] current, int [item] loose) {
+    int [item] wanted;
+    item [int] priority;
+    item [int] result;
+    item mix = dz_mix(profile);
+    priority[0] = mix;
+    priority[1] = $item[massive gemstone];
+    priority[2] = $item[giant pearl];
+    priority[3] = $item[glacial sapphire];
+    priority[4] = $item[big bumboozer marble];
+    int left = 5;
+    foreach k,it in priority {
+        int limit = k == 0 && it != $item[massive gemstone] ? 2 : left;
+        int n = min(limit,loose[it]+dz_copies(current,it)-wanted[it]);
+        wanted[it] += n;
+        left -= n;
+    }
+    for i from 1 to 5 {
+        item it = current[i];
+        if (wanted[it] > 0) {
+            result[i] = it;
+            wanted[it] -= 1;
+        }
+    }
+    // An automatic pull in a socket goes back into inventory even if
+    // there is no replacement. Keep other spares if inventory runs out.
+    for pass from 1 to 2 {
+        for i from 1 to 5 {
+            if (result contains i) continue;
+            if (pass == 1 && current[i] != $item[none] && !dz_separate(current[i])) continue;
+            result[i] = dz_separate(current[i]) ? $item[none] : current[i];
+            foreach k,it in priority {
+                if (wanted[it] < 1) continue;
+                result[i] = it;
+                wanted[it] -= 1;
+                break;
+            }
+        }
+    }
+    return result;
+}
+float dz_cod_mod(item [int] gems, string mod) {
+    float value = numeric_modifier($item[The Eternity Codpiece],mod);
+    foreach i,it in gems if (it != $item[none]) value += numeric_modifier("EternityCodpiece:"+it,mod);
+    return value;
+}
+string dz_cod_stats(item [int] gems) {
+    string result = "";
+    foreach mod in $strings[Item Drop,Pool Skill,Cold Resistance,Initiative,Monster Level,Spooky Resistance,Familiar Weight,Adventures] {
+        float value = dz_cod_mod(gems,mod);
+        if (value != 0) result += " | " + mod + " +" + value.to_int() + ((mod == "Item Drop" || mod == "Initiative") ? "%" : "");
+    }
+    return "All attributes +5" + result;
+}
+boolean dz_cod_available() {
+    item cod = $item[The Eternity Codpiece];
+    return have_equipped(cod) || item_amount(cod) > 0;
+}
+boolean dz_cod_in_run() {
+    return dz_current() && my_path() == $path[Zombie Slayer] && !in_hardcore() &&
+        !get_property("kingLiberated").to_boolean() && dz_cod_available() && auto_can_equip($item[The Eternity Codpiece]);
+}
+boolean dz_has_goal(string req, string goal) {
+    // Avoid negative objectives, e.g. -item, or names inside an equip clause.
+    return find(create_matcher("(?i)(?:^|,)\\s*\\+?\\s*(?:[0-9]*\\.?)?[0-9]*\\s*(?:" + goal + ")(?:\\s|,|$)",req));
+}
+string dz_cod_bonus(string req, item [int] gems) {
+    if (contains_text(to_lower_case(req),"eternity codpiece") || contains_text(req,"12067")) return req;
+    // Mafia calculates the actual gem modifiers in the final loadout. A small
+    // bonus gets the accessory into consideration without counting them twice.
+    boolean relevant =
+        (dz_has_goal(req,"item(?: drop)?") && dz_cod_mod(gems,"Item Drop") > 0) ||
+        (dz_has_goal(req,"ini|init|initiative|combat initiative") && dz_cod_mod(gems,"Initiative") > 0) ||
+        (dz_has_goal(req,"pool skill") && dz_cod_mod(gems,"Pool Skill") > 0) ||
+        (dz_has_goal(req,"ml|monster level") && dz_cod_mod(gems,"Monster Level") > 0) ||
+        (dz_has_goal(req,"familiar weight|familiar wt|fam weight") && dz_cod_mod(gems,"Familiar Weight") > 0) ||
+        (dz_has_goal(req,"adv|adventures") && dz_cod_mod(gems,"Adventures") > 0);
+    if (!relevant && dz_has_goal(req,"(?:all|cold|hot|sleaze|spooky|stench) res(?:istance)?")) {
+        foreach elem in $strings[cold,hot,sleaze,spooky,stench]
+            if (dz_has_goal(req,"(?:all|"+elem+") res(?:istance)?") && dz_cod_mod(gems,elem+" Resistance") > 0) relevant = true;
+    }
+    return relevant ? req + ", +1bonus The Eternity Codpiece" : req;
+}
+string dz_cod_max(string req) {
+    if (!dz_cod_in_run()) return req;
+    return dz_cod_bonus(req,dz_mounted());
+}
+void dz_cod_status() {
+    if (!dz_cod_available()) {
+        print("Eternity Codpiece unavailable in inventory or equipped.");
+        return;
+    }
+    item [int] gems = dz_mounted();
+    string list = "";
+    foreach i,it in gems list += (i==1 ? "" : " / ") + it;
+    print("Codpiece " + (have_equipped($item[The Eternity Codpiece]) ? "worn" : "in inventory") + " | " + list);
+    print("Codpiece bonuses | " + dz_cod_stats(gems));
+}
+""",
 'dz_combat.inc': r"""    // The deputy must be checked BEFORE the combat directive, pickpocket, free kills or damage.
     if (enemy.id == 1220 && !dz_done(dz_state())) {
         if (!dz_current() || get_auto_attack() != 0 || get_clan_id() != get_property("donZ_clan").to_int() || get_clan_id() <= 0)
@@ -274,6 +397,22 @@ void dz_diner_observe(int id, string page) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "sim" && count(args) == 1) { dz_prep("items",true); return; }
+    if (cmd == "prep") {
+        if (count(args)==2 && to_lower_case(args[1])=="raid") { dz_boss_prep(); return; }
+        string profile = "items";
+        boolean preview = false;
+        boolean named = false;
+        foreach i,arg in args {
+            if (i == 0) continue;
+            string word = to_lower_case(arg);
+            if (word == "sim" && !preview) preview = true;
+            else if (!named && ($strings[items,pool,cold,init] contains word)) { profile = word; named = true; }
+            else { dz_help(); return; }
+        }
+        dz_prep(profile,preview);
+        return;
+    }
     if (cmd == "train" && count(args) <= 2) {
         dz_train_config(count(args) == 2 ? to_lower_case(args[1]) : "");
         return;
@@ -291,7 +430,6 @@ void dz_diner_observe(int id, string page) {
     case "status": dz_status(); return;
     case "help": dz_help(); return;
     case "test": dz_tests(); return;
-    case "prep": dz_boss_prep(); return;
     case "check": dz_manual_check(); return;
     case "finish":
         if (goal == "") { dz_help(); return; }
@@ -477,6 +615,155 @@ void dz_bath_config(string setting) {
         print("[Don Zombie] Opening gear pulls = " + used + ". Remaining pulls = " + pulls_remaining(), "blue");
     }
 """,
+'dz_prep.ash': r"""// Inspect Mafia's five real socket slots and verify the same state in choice
+// 1588. Never ask retrieve_item or the maximizer to obtain a gem.
+boolean dz_cod_page(string page) {
+    boolean [int] seen;
+    matcher fields = create_matcher('name="which" value="([1-5])" /><select name="iid"[^>]*>(.*?)</select>',page);
+    while (find(fields)) {
+        int i = to_int(group(fields,1));
+        if (seen[i]) return false;
+        seen[i] = true;
+        matcher selected = create_matcher('<option selected[^>]*value="([0-9]+)"',group(fields,2));
+        item actual = $item[none];
+        if (find(selected)) {
+            int id = to_int(group(selected,1));
+            actual = to_item(id);
+            if (id != 0 && actual == $item[none]) return false;
+            if (find(selected)) return false;
+        } else if (contains_text(group(fields,2), " selected")) return false;
+        if (actual != equipped_item(dz_socket(i))) return false;
+    }
+    return count(seen) == 5;
+}
+boolean dz_can_prep() {
+    return my_id().to_int() > 0 && get_property("kingLiberated").to_boolean() && can_interact() &&
+        current_round()==0 && !in_multi_fight() && !choice_follows_fight() && !fight_follows_choice();
+}
+boolean dz_in_decorator() {
+    return dz_can_prep() && dz_cod_available() && handling_choice() && last_choice()==1588;
+}
+boolean dz_socket_change(int i, item oldGem, item newGem) {
+    // Mafia can leave this walk-away choice during its inventory refresh.
+    // Reopen and recheck the live form before sending another edit.
+    if (!handling_choice() && dz_can_prep() && dz_cod_available()) {
+        string live = visit_url("inventory.php?action=docodpiece");
+        if (!dz_cod_page(live)) return false;
+    }
+    if (!dz_in_decorator() || i < 1 || i > 5 || equipped_item(dz_socket(i)) != oldGem) return false;
+    boolean removing = newGem == $item[none];
+    if (dz_separate(newGem)) return false;
+    if (removing && oldGem == $item[none]) return false;
+    if (!removing && oldGem != $item[none]) return false;
+    item tracked = removing ? oldGem : newGem;
+    int before = item_amount(tracked);
+    if (!removing && before < 1) return false;
+    string action = removing ? "2&which="+i : "1&which="+i+"&iid="+newGem.to_int();
+    string page = visit_url("choice.php?whichchoice=1588&option="+action+"&pwd",true,true);
+    return dz_can_prep() && (!handling_choice() || last_choice()==1588) &&
+        dz_cod_page(page) && equipped_item(dz_socket(i)) == newGem &&
+        item_amount(tracked) == before + (removing ? 1 : -1);
+}
+void dz_check_plan(item [int] plan) {
+    foreach i,it in plan {
+        if (it == $item[none]) continue;
+        if (dz_separate(it) || dz_copies(plan,it) > item_amount(it)+dz_copies(dz_mounted(),it))
+            abort("[Don Zombie] Missing stock for " + it + ". Reload inventory and run prep sim.");
+    }
+}
+void dz_apply_cod(item [int] plan) {
+    dz_check_plan(plan);
+    foreach i,it in plan {
+        item old = equipped_item(dz_socket(i));
+        if (old == it) continue;
+        if (it != $item[none] && item_amount(it) < 1)
+            abort("[Don Zombie] Stock changed. Check slot " + i + " and rerun prep sim.");
+        if (old != $item[none] && !dz_socket_change(i,old,$item[none]))
+            abort("[Don Zombie] Unverified removal from slot " + i + ". Inspect the Codpiece before resuming.");
+        if (it != $item[none] && !dz_socket_change(i,$item[none],it))
+            abort("[Don Zombie] Unverified insertion in slot " + i + ". Check inventory and the Codpiece before resuming.");
+    }
+    foreach i,it in plan if (equipped_item(dz_socket(i)) != it) abort("[Don Zombie] Final Codpiece check failed.");
+}
+int dz_on_hand(item it) {
+    return item_amount(it) + equipped_amount(it) + storage_amount(it);
+}
+void dz_preflight() {
+    print("Softcore Zombie Slayer | pre-ascension checks", "blue");
+    int clan = get_clan_id();
+    boolean key = item_amount($item[Clan VIP Lounge key]) > 0;
+    print("Sheriff | " + (clan > 0 ? get_clan_name()+" (#"+clan+")" : "no clan") +
+        " | VIP key " + (key ? "yes" : "missing") + " | prop picks used today " + get_property("_photoBoothEquipment").to_int()+"/3");
+    if (clan > 0 && key) print("Photo booth | " + ((get_clan_lounge() contains $item[photo booth sized crate]) ? "installed" : "not detected"));
+    print("Workshed | " + get_workshed() + " | train mode " + dz_train_mode() + " | Blood Bath cap " + dz_bath_limit(get_property("donZ_bczMaxCasts")) + "/day");
+    foreach gem in $items[blood cubic zirconia,Peridot of Peril,Heartstone] {
+        boolean mounted = auto_isInEternityCodpiece(gem);
+        print("Automatic pull | " + gem + " | " + (mounted ? "socketed, scheduled for removal" : (dz_on_hand(gem)>0 ? "owned" : "not detected")));
+    }
+    int candidates = 0;
+    foreach i,it in dz_openers() {
+        if (dz_on_hand(it) < 1 || candidates >= 3) continue;
+        candidates++;
+        print("Projected opener " + candidates + " | " + it);
+    }
+    print("Opening pull candidates " + candidates + "/3 | separate bridge box " + dz_on_hand($item[smut orc keepsake box]) +
+        " | final eligibility checked after ascension");
+    if (get_auto_attack() != 0) print("Before running use autoattack 0.", "red");
+    if (get_property("auto_turbo").to_boolean()) print("Before running use set auto_turbo = false.", "red");
+}
+void dz_cod_sim(item [int] plan, boolean preview) {
+    if (!dz_cod_available()) return;
+    print((preview ? "Planned" : "Verified") + " Codpiece | " + dz_cod_stats(plan), "blue");
+    if (!can_equip($item[The Eternity Codpiece])) {
+        print("Equipment simulation skipped. The Codpiece must be available and wearable.", "red");
+        return;
+    }
+    // Scope 0 with the string filter is SPECULATE_INVENTORY. Only consider
+    // accessories. Never run the returned commands or apply suggestions.
+    string expr = "item, +acc1, +acc2, +acc3, +equip The Eternity Codpiece, -tie";
+    boolean seen = have_equipped($item[The Eternity Codpiece]);
+    foreach i,rec in maximize(expr,0,0,0,"equip") if (rec.item == $item[The Eternity Codpiece]) seen = true;
+    if (!seen) {
+        print("Mafia could not verify the Codpiece in its accessory simulation. Check the current gear restrictions.", "red");
+        return;
+    }
+    print("Accessory sim with current sockets | Item Drop " + simValue("Item Drop") + "% | Initiative " +
+        simValue("Initiative") + "% | Cold Resistance " + simValue("Cold Resistance") + " | Pool Skill " + simValue("Pool Skill"));
+    print("Current character and effects only. The projected socket bonuses above are independent of aftercore gear.");
+}
+void dz_prep(string profile, boolean preview) {
+    if (my_id().to_int() <= 0) { print("Log in before preparing a run.", "red"); return; }
+    dz_idle();
+    if (!preview && !dz_can_prep()) abort("[Don Zombie] Codpiece changes require aftercore with the king freed. Use don_zombie prep sim to inspect.");
+    boolean apply = !preview && dz_cod_available();
+    item [int] plan;
+    try {
+        if (apply) {
+            string page = visit_url("inventory.php?action=docodpiece");
+            if (!dz_in_decorator() || !dz_cod_page(page)) abort("[Don Zombie] Could not verify all five sockets in choice 1588. No changes requested.");
+        }
+        item [int] current = dz_mounted();
+        plan = dz_plan_cod(profile,current,get_inventory());
+        print("Codpiece | " + profile + (apply ? " | loading" : " | preview"),"blue");
+        for i from 1 to 5 print("  " + i + "  " + current[i] + (current[i]==plan[i] ? " (keep)" : " -> "+plan[i]));
+        int shortItems = max(0,(profile=="items" ? 5 : 3) - dz_copies(plan,$item[massive gemstone]));
+        int shortMix = profile=="items" ? 0 : max(0,2 - dz_copies(plan,dz_mix(profile)));
+        if (shortItems > 0 || shortMix > 0) {
+            if (shortItems > 0) print("Short by " + shortItems + " x massive gemstone.", "red");
+            if (shortMix > 0) print("Short by " + shortMix + " x " + dz_mix(profile) + ".", "red");
+            print("Using available substitutes or keeping spare gems. Check the five slots above.", "red");
+        }
+        if (apply) dz_apply_cod(plan);
+    } finally {
+        if (apply && handling_choice() && last_choice()==1588) visit_url("main.php");
+    }
+    dz_idle();
+    if (!dz_cod_available()) print("No Eternity Codpiece available. Nothing was loaded.", "red");
+    dz_preflight();
+    dz_cod_sim(plan,!apply);
+    print("No ascension started. Ascend manually when ready, then run don_zombie status.");
+}
+""",
 'dz_skills.inc': r"""    buffer page = visit_url("campground.php?action=grave");
     int bought = 0;
     // Hunger for healing / capacity and initiative, then get zero-cost Plague Claws.
@@ -596,7 +883,48 @@ void dz_tests() {
     string [int,string] safe = dz_train_tasks(tasks,"protect");
     dz_expect(count(safe)==4 && safe[1,"L3_tavern"]=="otherCondition" && safe[2,"L8_trapperQuest"]=="testCondition","preserve quest conditions and no extra fights");
     dz_expect(dz_train_tasks(tasks,"coal")[1,"L8_trapperQuest"]=="testCondition" && dz_train_tasks(tasks,"")[2,"L3_tavern"]=="otherCondition","coal and normal order");
-    print("[Don Zombie] PASS. All 69 offline checks passed.", "green");
+    item [int] mounted;
+    mounted[1] = $item[blood cubic zirconia];
+    mounted[2] = $item[Peridot of Peril];
+    mounted[3] = $item[Heartstone];
+    mounted[4] = $item[massive gemstone];
+    mounted[5] = $item[none];
+    int [item] bag;
+    bag[$item[massive gemstone]] = 4;
+    bag[$item[giant pearl]] = 2;
+    bag[$item[glacial sapphire]] = 2;
+    bag[$item[big bumboozer marble]] = 2;
+    item [int] speed = dz_plan_cod("items",mounted,bag);
+    dz_expect(dz_copies(speed,$item[massive gemstone])==5 && dz_cod_mod(speed,"Item Drop")==50,"five massive gemstones including one already mounted");
+    item [int] billiards = dz_plan_cod("pool",mounted,bag);
+    dz_expect(billiards[4] == mounted[4] && dz_cod_mod(billiards,"Item Drop")==30 && dz_cod_mod(billiards,"Pool Skill")==2,"pool preset and socket retention");
+    item [int] frost = dz_plan_cod("cold",mounted,bag);
+    dz_expect(dz_cod_mod(frost,"Item Drop")==30 && dz_cod_mod(frost,"Cold Resistance")==4,"cold preset");
+    item [int] fast = dz_plan_cod("init",mounted,bag);
+    dz_expect(dz_cod_mod(fast,"Item Drop")==30 && dz_cod_mod(fast,"Initiative")==22,"initiative preset");
+    dz_expect(bag[$item[massive gemstone]]==4 && mounted[1]==$item[blood cubic zirconia],"preview leaves inputs intact");
+    int [item] spares;
+    spares[$item[blood cubic zirconia]] = 1;
+    spares[$item[Peridot of Peril]] = 1;
+    spares[$item[Heartstone]] = 1;
+    item [int] partial = dz_plan_cod("items",mounted,spares);
+    dz_expect(dz_copies(partial,$item[none])==4 && partial[4]==mounted[4],"automatic pulls stay loose even without replacements");
+    item [int] again = dz_plan_cod("pool",billiards,spares);
+    boolean same = true;
+    for i from 1 to 5 if (again[i]!=billiards[i]) same=false;
+    dz_expect(same,"repeat prep keeps all matching sockets in place");
+    mounted[2]=$item[steely marble];
+    spares[$item[giant pearl]]=1;
+    partial = dz_plan_cod("items",mounted,spares);
+    dz_expect(partial[2]==mounted[2] && dz_copies(partial,$item[giant pearl])==1 && dz_copies(partial,$item[none])==2,"preserve other gems if short");
+    string boosted = dz_cod_bonus("1.5item, meat",speed);
+    dz_expect(contains_text(boosted,"+1bonus The Eternity Codpiece") && dz_cod_bonus(boosted,speed)==boosted,"one candidate for positive item goals");
+    dz_expect(dz_cod_bonus("-item, -5ml, -tie",speed)=="-item, -5ml, -tie","ignore negative goals");
+    dz_expect(dz_cod_bonus("item, -equip The Eternity Codpiece",speed)=="item, -equip The Eternity Codpiece","honor exclusions");
+    dz_expect(dz_cod_bonus("5cold res",speed)=="5cold res" && contains_text(dz_cod_bonus("5cold res",frost),"bonus"),"consider cold resistance when supported");
+    dz_expect(contains_text(dz_cod_bonus("100 init",fast),"bonus") && contains_text(dz_cod_bonus("250pool skill",billiards),"bonus"),"initiative and pool candidates");
+    dz_expect(!dz_cod_page("no sockets"),"reject missing socket forms");
+    print("[Don Zombie] PASS. All 83 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -700,9 +1028,10 @@ boolean dz_has_pull(item it) {
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
 void dz_status() {
-    print("Don Zombie 1.3  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_cod_status();
     dz_bath_status();
     dz_train_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
@@ -723,7 +1052,8 @@ void dz_help() {
     print("don_zombie status  -  current character, booth, pulls and progress");
     print("don_zombie run [sc|tt|pm|sa|db|at]  -  run or resume. No class code leaves the prism to you.");
     print("don_zombie finish pm  -  prism or choice 602 only. Substitute the desired class code.");
-    print("don_zombie prep  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
+    print("don_zombie prep [items|pool|cold|init] [sim]  -  aftercore Codpiece setup and checks. Add sim to preview.");
+    print("don_zombie prep raid  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
     print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
@@ -989,12 +1319,12 @@ void main(string event, string meta, string page) {
 }
 """,
 }
-HEADER = """// Don Zombie 1.3 | generated companion for loathers/autoscend
+HEADER = """// Don Zombie 1.4 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 """
 
 def once(body, old, new):
@@ -1022,13 +1352,31 @@ import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
+import <donz/dz_cod.ash>
 import <donz/dz_tools.ash>
+import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>''')
     def replace_module(path,name,body):
         nonlocal main
         new='donz/dz_'+name+'.ash'
         main=once(main,'import <'+path+'>','import <'+new+'>')
         output[new]=body
+    p='autoscend/auto_equipment.ash'
+    equipment=read(p)
+    # Put the same candidate into the speculative and applied final loadout.
+    at="// We could have added LED Candle to maximizer earlier when Jill was our familiar, but it's been replaced."
+    equipment=once(equipment,at,'set_property("auto_maximize_current",dz_cod_max(get_property("auto_maximize_current")));\n\t'+at)
+    for term in ['statement,0,0,true,true','maximizerStatement,true','to_max, false']:
+        arg, args = term.split(',',1)
+        equipment=once(equipment,'maximize('+term+')','maximize(dz_cod_max('+arg+'),'+args+')')
+    replace_module(p,'equipment',equipment)
+    p='autoscend/auto_util.ash'
+    util=read(p)
+    # Direct autoMaximize calls (tower tests and A-Boo Peak) bypass finalizeMaximize.
+    for params in ['boolean simulate','int maxPrice, int priceLevel, boolean simulate','int maxPrice, int priceLevel, boolean simulate, boolean includeEquip']:
+        at='autoMaximize(string req, '+params+')\n{'
+        util=once(util,at,at+'\n\treq = dz_cod_max(req);')
+    replace_module(p,'util',util)
     p='autoscend/combat/auto_combat.ash'
     combat=read(p)
     at='set_property("auto_diag_round", round);'
@@ -1096,6 +1444,9 @@ import <donz/dz_tests.ash>''')
         ret = auto_pre_adventure();
         // Catch even a bypass, late gear change or a level gained during preparation.
         if (ret) dz_check_gear(my_location());''')
+    pre=once(pre,'auto_ghost_prep(place);','''auto_ghost_prep(place);
+    if (place == $location[The Haunted Billiards Room] && dz_cod_in_run() && auto_isInEternityCodpiece($item[giant pearl]))
+        addToMaximize("250pool skill");''')
     output['donz/dz_pre.ash']=pre
     main=once(main,'scripts/autoscend/auto_pre_adv.ash','scripts/donz/dz_pre.ash')
     main=span(main,'if (!get_property("auto_disableExcavator").to_boolean())','backupSetting("hpAutoRecovery",', '''backupSetting("spadingScript", "donz/dz_watch.ash");
@@ -1129,7 +1480,7 @@ def install(s,root,check):
         if path.exists():
             old=path.read_text(encoding='utf-8')
             if old==body: continue
-            if not old.startswith(('// Don Zombie 1.0 | generated companion','// Don Zombie 1.1 | generated companion','// Don Zombie 1.2 | generated companion','// Don Zombie 1.3 | generated companion')):
+            if not old.startswith(('// Don Zombie 1.0 | generated companion','// Don Zombie 1.1 | generated companion','// Don Zombie 1.2 | generated companion','// Don Zombie 1.3 | generated companion','// Don Zombie 1.4 | generated companion')):
                 raise ValueError('Unrecognized file, left untouched: '+str(path))
         todo.append((path,body))
     if check:

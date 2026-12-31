@@ -1,9 +1,9 @@
-// Don Zombie 1.3 | generated companion for loathers/autoscend
+// Don Zombie 1.4 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 import <autoscend/combat/auto_combat_header.ash>					//header file for combat
 import <autoscend/combat/auto_combat_util.ash>						//combat utilities
 import <autoscend/combat/auto_combat_default_stage1.ash>			//default stage 1 = 1st round actions

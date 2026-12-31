@@ -1,9 +1,9 @@
-// Don Zombie 1.3 | generated companion for loathers/autoscend
+// Don Zombie 1.4 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 import <don_zombie.ash>
 
 //Calculates MP to acquire at low max mp levels
@@ -939,6 +939,8 @@ boolean auto_pre_adventure()
 
 	// EQUIP MAXIMIZED GEAR
 	auto_ghost_prep(place);
+    if (place == $location[The Haunted Billiards Room] && dz_cod_in_run() && auto_isInEternityCodpiece($item[giant pearl]))
+        addToMaximize("250pool skill");
     if (dz_window(my_level(),place.wanderers,dz_state())) {
         if (equipped_item($slot[off-hand]) == $item[unstable fulminate] && place == $location[The Haunted Boiler Room])
             abort("[Don Zombie] Boiler gear conflicts with the list. Resolve the deputy in other wandering zones first.");

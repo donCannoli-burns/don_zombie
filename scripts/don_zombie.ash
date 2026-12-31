@@ -1,9 +1,9 @@
-// Don Zombie 1.3 | generated companion for loathers/autoscend
+// Don Zombie 1.4 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 since r29310; // eat: expose Base modifiers to numeric_modifier
 
 /***
@@ -19,7 +19,9 @@ import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
+import <donz/dz_cod.ash>
 import <donz/dz_tools.ash>
+import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>
 import <donz/dz_combat.ash>		//this file contains its own header. so it needs to be imported early
 import <autoscend/autoscend_migration.ash>
@@ -30,7 +32,7 @@ import <autoscend/auto_bedtime.ash>
 import <donz/dz_buff.ash>
 import <autoscend/auto_consume.ash>
 import <autoscend/auto_craft.ash>
-import <autoscend/auto_equipment.ash>
+import <donz/dz_equipment.ash>
 import <autoscend/auto_familiar.ash>
 import <autoscend/auto_list.ash>
 import <autoscend/auto_monsterparts.ash>
@@ -40,7 +42,7 @@ import <autoscend/auto_restore.ash>
 import <autoscend/auto_routing.ash>
 import <autoscend/auto_settings.ash>
 import <autoscend/auto_sim.ash>
-import <autoscend/auto_util.ash>
+import <donz/dz_util.ash>
 import <autoscend/auto_zlib.ash>
 import <autoscend/auto_zone.ash>
 
@@ -2318,6 +2320,22 @@ void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "sim" && count(args) == 1) { dz_prep("items",true); return; }
+    if (cmd == "prep") {
+        if (count(args)==2 && to_lower_case(args[1])=="raid") { dz_boss_prep(); return; }
+        string profile = "items";
+        boolean preview = false;
+        boolean named = false;
+        foreach i,arg in args {
+            if (i == 0) continue;
+            string word = to_lower_case(arg);
+            if (word == "sim" && !preview) preview = true;
+            else if (!named && ($strings[items,pool,cold,init] contains word)) { profile = word; named = true; }
+            else { dz_help(); return; }
+        }
+        dz_prep(profile,preview);
+        return;
+    }
     if (cmd == "train" && count(args) <= 2) {
         dz_train_config(count(args) == 2 ? to_lower_case(args[1]) : "");
         return;
@@ -2335,7 +2353,6 @@ void main(string... raw) {
     case "status": dz_status(); return;
     case "help": dz_help(); return;
     case "test": dz_tests(); return;
-    case "prep": dz_boss_prep(); return;
     case "check": dz_manual_check(); return;
     case "finish":
         if (goal == "") { dz_help(); return; }
