@@ -167,5 +167,32 @@ void dz_tests() {
     dz_expect(dz_can_leave_block(804,0,false,false,false) && !dz_can_leave_block(600,0,false,false,false) && !dz_can_leave_block(806,0,false,false,false),"resume leaves only the block overview");
     dz_expect(!dz_can_leave_block(804,1,false,false,false) && !dz_can_leave_block(804,0,true,false,false),"do not interrupt combat or a multi-fight");
     dz_expect(!dz_can_leave_block(804,0,false,true,false) && !dz_can_leave_block(804,0,false,false,true),"do not interrupt a fight-choice chain");
-    print("[Don Zombie] PASS. All 104 offline checks passed.", "green");
+    location plains = dz_rift_entrance("plains");
+    location pyramid = dz_rift_entrance("pyramid");
+    string brick = "shadow brick";
+    dz_expect(plains == $location[Shadow Rift (The Nearby Plains)] && pyramid == $location[Shadow Rift (The Ancient Buried Pyramid)],"selected entrance retained");
+    dz_expect(dz_rift_entrance("") == $location[none] && dz_rift_entrance("bad") == $location[none],"never guess a Rift");
+    boolean[location] entrances;
+    foreach key in $strings[desertbeach,forestvillage,mclargehuge,beanstalk,manor3,8bit,pyramid,giantcastle,woods,hiddencity,cemetery,plains,town_right]
+        entrances[dz_rift_entrance(key)] = true;
+    dz_expect(count(entrances)==13 && !(entrances contains $location[none]),"distinct named Rift entrances");
+    boolean covered = true;
+    foreach r in auto_allRifts() if (!(entrances contains r) || !dz_is_rift(r)) covered = false;
+    dz_expect(covered && dz_is_rift($location[Shadow Rift]) && !dz_is_rift($location[Noob Cave]),"named and generic Rift guard");
+    dz_expect(auto_isShadowRiftMonster($monster[shadow slab]) && auto_isShadowRiftMonster($monster[shadow orrery]) && !auto_isShadowRiftMonster($monster[Your Shadow]),"protect the tower shadow route");
+    dz_expect(dz_rift_reason("started",0,3,false,pyramid,"items",brick)!="","no paid continuation of unfinished quest");
+    dz_expect(dz_rift_reason("started",1,1,false,pyramid,"items",brick)=="","last free fight for matching drop");
+    dz_expect(dz_rift_reason("started",11,11,false,plains,"items",brick)!="","wrong entrance for item target");
+    dz_expect(dz_rift_reason("started",1,1,false,plains,"artifact","shadow heart")=="","artifact at chosen entrance");
+    dz_expect(dz_rift_reason("started",5,0,false,plains,"artifact","shadow heart")!="","leave choice to player");
+    dz_expect(dz_rift_reason("started",5,1,true,plains,"artifact","shadow heart")!="","preserve lodestone");
+    dz_expect(dz_rift_reason("started",5,1,false,pyramid,"entity","shadow spire")!="","no entity quest");
+    dz_expect(dz_rift_reason("step1",7,1,false,pyramid,"items",brick)!="" && dz_rift_reason("unstarted",7,1,false,pyramid,"items",brick)!="","no restart, hand-in or reaccept");
+    dz_expect(!dz_rift_target($location[Shadow Rift],"items",brick) && !dz_rift_target($location[none],"artifact","shadow heart"),"no fallback to generic Rift");
+    dz_expect(!dz_rift_can_hit(125,100,0,100,3) && !dz_rift_can_hit(124,100,50,100,3),"reject physical only or poor accuracy");
+    dz_expect(dz_rift_can_hit(125,100,40,120,3) && !dz_rift_can_hit(125,100,40,121,3),"check against scaled HP");
+    dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
+    dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
+    dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
+    print("[Don Zombie] PASS. All 123 offline checks passed.", "green");
 }

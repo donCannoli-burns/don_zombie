@@ -1,4 +1,4 @@
-# Don Zombie 1.4.2
+# Don Zombie 1.4.3
 
 A KoLmafia companion for **Softcore Zombie Slayer**. It runs Autoscend's quests, sets a short opening pull list and tries to earn the clan's Sheriff pistol contribution while you advance. Start each new ascension yourself. It never starts the next one.
 
@@ -80,6 +80,23 @@ Use `sc`, `tt`, `pm`, `sa`, `db` or `at` for Seal Clubber, Turtle Tamer, Pastama
 - Skill buying targets Insatiable Hunger, Plague Claws and Ravenous Pounce in that order when offered, then finishes Anger and Master. Horde restoration checks minions. The route keeps normal questing while waiting for hunters, with no dedicated deputy farming loop.
 - Before the contribution, the script prioritizes the supply list, then the fake arrow-through-the-head and astronaut helmet as prop picks allow. It uses an early Towering Muscles if possible and spends remaining effect picks on Wild and Westy! It skips additional booth setup once the contribution is resolved or waived.
 
+## Shadow Rifts and Rufus
+
+**Normal runs skip the pay phone and Shadow Rifts.** An unfinished Rufus quest, a rollover or a manual hand-in won't send you back for more fights. Don Zombie also skips getting Shadow Waters from a lodestone during 8-bit or other buff preparation. You can keep the lodestone or use it yourself. If a Rift opponent appears unexpectedly, the normal combat handler stops before using any skill. This does not change the tower fight against Your Shadow.
+
+If you were stuck, finish any open fight or choice in relay, then resume with your usual `don_zombie run` command. You can leave the Rufus quest unfinished.
+
+| Command | Behavior |
+| --- | --- |
+| `don_zombie rift` | Show Rufus status, entrance, Shadow Affinity, today's Rift fights and the choice countdown. Read-only. |
+| `don_zombie rift free` | Attempt a batch of free fights **now** on an existing artifact or items quest. This never enables Rifts for later runs. |
+
+The optional batch requires a recorded Don Zombie run, autoattack off, an active Shadow Affinity effect, an entrance you already selected and no lodestone. For an items quest the entrance must offer the requested drop. The command never chooses a different entrance. Pick up or turn in the quest yourself. Handle entity quests and the Labyrinth in relay.
+
+Equip enough elemental weapon damage and accuracy first. The batch estimates whether your current gear can kill every local opponent in three hits and checks your HP. It uses ordinary attacks only, with a four-attack limit and a stop if enemy HP fails to drop. It never casts Bilious Burst. The estimate can be wrong, so watch the first fight and finish in relay if needed.
+
+Each batch is capped at the starting Affinity duration or 11 attempts, whichever is smaller. The command checks Affinity before every fight and stops at a pending choice, a queued noncombat, a finished quest or a change of entrance. It also stops if Affinity or the combat counters fail to advance, a turn is spent, or adventures or horde drop. These checks cannot undo an unexpected cost.
+
 ## Island War recovery
 
 If the old route stopped at level 13 with adventures left and a message about still flyering, update with `git update donCannoli-burns-don_zombie`. Run `don_zombie test`, then `don_zombie status` and resume with your usual `don_zombie run` or `don_zombie run pm`. You can resume the same ascension. A confirmed Sheriff contribution stays recorded.
@@ -90,7 +107,7 @@ If no suitable fight is available, the correct flyers are missing or two attempt
 
 ### Resuming after a candy map stop
 
-If a run stopped at a dark house with “You're not actually in a choice adventure” or kept reporting an open choice even after a refresh, update to 1.4.2 or later and repeat `don_zombie run`. The script can leave the Trick-or-Treating overview (choice 804) on its own. It stops for combat, pending fight or choice chains and unrelated choices, and prints the round and choice number for troubleshooting.
+If a run stopped at a dark house with “You're not actually in a choice adventure” or kept reporting an open choice even after a refresh, update to 1.4.3 or later and repeat `don_zombie run`. The script can leave the Trick-or-Treating overview (choice 804) on its own. It stops for combat, pending fight or choice chains and unrelated choices, and prints the round and choice number for troubleshooting.
 
 Counting free fights now reads KoLmafia's stored block without opening the map. The script finishes zombie healing and other pre-adventure work before reopening the block and checking the live house link. If a house fails to start a confirmed fight, the script skips the remaining candy houses for that invocation and lets the route consider other options. It never spends five adventures to change blocks or marks the whole map complete after a failure.
 
@@ -164,7 +181,7 @@ The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Ches
 
 For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Its character preferences begin with `donZ_`.
 
-KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 104 embedded tests include candy-map parsing, encounter guards, Island War routing, Codpiece presets, free pulls, Maximizer goals, ML limits, costs, train layouts, cooldowns and reward parsing. Mock sessions tested leaving choice 804 on resume, retaining unrelated choices, preparing before a house selection, and handling successful and failed fight requests. An offline replay reproduced the level 13 stall at 1,319 flyer ML. With simulated encounters and sidequest hand-ins, both the Arena and battlefield fallback routes reached the war boss. Simulated Codpiece tests covered returning all three free pulls, repeat runs, all four presets, incomplete responses, refused changes and in-run equipment scoring. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, socket edit, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
+KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 123 embedded tests include Rift entrance and quest checks, combat limits, candy-map parsing, encounter guards, Island War routing, Codpiece presets, free pulls, Maximizer goals, ML limits, costs, train layouts, cooldowns and reward parsing. Mock sessions tested leaving choice 804 on resume, retaining unrelated choices, preparing before a house selection, and handling successful and failed fight requests. An offline replay reproduced the level 13 stall at 1,319 flyer ML. With simulated encounters and sidequest hand-ins, both the Arena and battlefield fallback routes reached the war boss. Simulated Codpiece tests covered returning all three free pulls, repeat runs, all four presets, incomplete responses, refused changes and in-run equipment scoring. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, socket edit, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
 
 ### References and license
 

@@ -528,6 +528,12 @@ void dz_diner_observe(int id, string page) {
         dz_prep(profile,preview);
         return;
     }
+    if (cmd == "rift") {
+        if (count(args) == 1) dz_rift_status();
+        else if (count(args) == 2 && to_lower_case(args[1]) == "free") dz_rift_free();
+        else dz_help();
+        return;
+    }
     if (cmd == "train" && count(args) <= 2) {
         dz_train_config(count(args) == 2 ? to_lower_case(args[1]) : "");
         return;
@@ -879,6 +885,136 @@ void dz_prep(string profile, boolean preview) {
     print("No ascension started. Ascend manually when ready, then run don_zombie status.");
 }
 """,
+'dz_rift.ash': r"""// Leave the phone, choices and lodestone to the player. Only the separate
+// "rift free" command can request a Rift, through an already selected entrance.
+boolean dz_is_rift(location loc) {
+    return loc == $location[Shadow Rift] || loc.zone == "Shadow Rift";
+}
+location dz_rift_entrance(string ingress) {
+    switch (ingress) {
+    case "desertbeach": return $location[Shadow Rift (Desert Beach)];
+    case "forestvillage": return $location[Shadow Rift (Forest Village)];
+    case "mclargehuge": return $location[Shadow Rift (Mt. McLargeHuge)];
+    case "beanstalk": return $location[Shadow Rift (Somewhere Over the Beanstalk)];
+    case "manor3": return $location[Shadow Rift (Spookyraven Manor Third Floor)];
+    case "8bit": return $location[Shadow Rift (The 8-Bit Realm)];
+    case "pyramid": return $location[Shadow Rift (The Ancient Buried Pyramid)];
+    case "giantcastle": return $location[Shadow Rift (The Castle in the Clouds in the Sky)];
+    case "woods": return $location[Shadow Rift (The Distant Woods)];
+    case "hiddencity": return $location[Shadow Rift (The Hidden City)];
+    case "cemetery": return $location[Shadow Rift (The Misspelled Cemetary)];
+    case "plains": return $location[Shadow Rift (The Nearby Plains)];
+    case "town_right": return $location[Shadow Rift (The Right Side of the Tracks)];
+    }
+    return $location[none];
+}
+boolean dz_rift_target(location loc, string kind, string target) {
+    if (!dz_is_rift(loc) || loc == $location[Shadow Rift] || target == "") return false;
+    if (kind == "artifact")
+        return $strings[shadow lighter,shadow heptahedron,shadow bucket,shadow heart,shadow snowflake,shadow wave] contains target;
+    if (kind != "items") return false;
+    foreach m in get_location_monsters(loc)
+        foreach drop in item_drops(m)
+            if (to_string(drop) == target) return true;
+    return false;
+}
+string dz_rift_reason(string quest, int affinity, int remaining, boolean stone, location loc, string kind, string target) {
+    if (quest != "started") return "No active unfinished Rufus quest.";
+    if (affinity <= 0) return "Shadow Affinity is gone. No paid fights.";
+    if (stone) return "Use or keep your lodestone manually.";
+    if (remaining <= 0 || remaining > 11) return "Check the next Rift choice in relay.";
+    if (loc == $location[none]) return "Choose your entrance manually first.";
+    if (kind == "entity") return "Handle entity quests manually.";
+    if (!dz_rift_target(loc,kind,target)) return "Unverified target or wrong entrance for this quest.";
+    return "";
+}
+string dz_rift_reason() {
+    return dz_rift_reason(get_property("questRufus"),have_effect($effect[Shadow Affinity]),
+        get_property("encountersUntilSRChoice").to_int(),item_amount($item[Rufus\'s shadow lodestone]) > 0,
+        dz_rift_entrance(get_property("shadowRiftIngress")),get_property("rufusQuestType"),get_property("rufusQuestTarget"));
+}
+void dz_rift_status() {
+    string quest = get_property("questRufus");
+    if (quest == "") quest = "unknown";
+    if (quest == "started" || quest == "step1") quest += " " + get_property("rufusQuestType") + " " + get_property("rufusQuestTarget");
+    print("[Don Zombie] Normal runs skip Rifts | Rufus " + quest + " | entrance " +
+        dz_rift_entrance(get_property("shadowRiftIngress")) + " | Shadow Affinity " + have_effect($effect[Shadow Affinity]) +
+        " | fights today " + get_property("_shadowRiftCombats").to_int() + " | until choice " + get_property("encountersUntilSRChoice").to_int());
+}
+// Ignore all physical damage. Leave headroom for scaling, misses and rounding.
+boolean dz_rift_can_hit(int hit, int defense, int dmg, int hp, int rounds) {
+    return rounds > 0 && hp > 0 && defense > 0 && hit >= defense+25 && dmg > 0 && dmg*rounds >= hp;
+}
+int dz_rift_damage(monster m) {
+    int resist = max(m.elemental_resistance,get_property("_shadowRiftCombats").to_int()) + 5;
+    int total = 0;
+    foreach el in $elements[hot,cold,spooky,stench,sleaze]
+        total += max(0,floor(numeric_modifier(damageModifier(el)) * max(0,100-resist) / 100.0));
+    return total;
+}
+string dz_rift_ready(location loc) {
+    string reason = dz_rift_reason();
+    if (reason != "") return reason;
+    if (loc != dz_rift_entrance(get_property("shadowRiftIngress")) || !can_adventure(loc))
+        return "Entrance changed or unavailable.";
+    if (get_property("noncombatForcerActive").to_boolean()) return "Preserving a queued noncombat.";
+    if (my_inebriety() > inebriety_limit() || have_effect($effect[Beaten Up]) > 0 || my_adventures() < 1)
+        return "Check inebriety, health and adventures.";
+    boolean[monster] foes = get_location_monsters(loc);
+    if (count(foes) == 0) return "Unknown Rift opponents.";
+    foreach m in foes {
+        if (m.boss || !auto_isShadowRiftMonster(m)) return "Unexpected opponent " + m;
+        // Mafia increments _shadowRiftCombats on entry, then recalculates stats.
+        if (!dz_rift_can_hit(buffed_hit_stat(),monster_defense(m)+5,dz_rift_damage(m),monster_hp(m)+10,3))
+            return "Need more accuracy or elemental weapon damage for " + m;
+        if (my_hp() <= 5 * (5 + max(1,expected_damage(m)))) return "Low HP for " + m;
+    }
+    return "";
+}
+int dz_rift_last_hp = 0;
+string dz_rift_combat(int round, monster enemy, string text) {
+    if (!auto_isShadowRiftMonster(enemy) || enemy.boss || round >= 4 ||
+        (round > 0 && monster_hp() >= dz_rift_last_hp) || my_hp() <= 2 * max(1,expected_damage()) ||
+        !dz_rift_can_hit(buffed_hit_stat(),monster_defense(),dz_rift_damage(enemy),monster_hp(),4-round))
+        abort("[Don Zombie] Stopped Rift combat to protect your horde. Finish in relay.");
+    dz_rift_last_hp = monster_hp();
+    return "attack with weapon";
+}
+boolean dz_rift_progress(int spent, int lost, int hordeCost, int newFights, int countdown) {
+    return spent == 0 && lost <= 0 && hordeCost <= 0 && newFights == 1 && countdown == 1;
+}
+void dz_idle();
+void dz_rift_free() {
+    dz_guard();
+    dz_idle();
+    location loc = dz_rift_entrance(get_property("shadowRiftIngress"));
+    int budget = min(11,have_effect($effect[Shadow Affinity]));
+    if (budget <= 0) { print("[Don Zombie] " + dz_rift_reason(),"blue"); return; }
+    for (int i=0; i<budget; i++) {
+        dz_guard();
+        string reason = dz_rift_ready(loc);
+        if (reason != "") { print("[Don Zombie] " + reason,"blue"); return; }
+        int affinity = have_effect($effect[Shadow Affinity]);
+        int turns = my_turncount();
+        int adv = my_adventures();
+        int horde = my_mp();
+        int fights = get_property("_shadowRiftCombats").to_int();
+        int remaining = get_property("encountersUntilSRChoice").to_int();
+        dz_rift_last_hp = 0;
+        print("[Don Zombie] Free fight at " + loc + " | Affinity " + affinity,"blue");
+        if (!adv1(loc,-1,"dz_rift_combat")) abort("[Don Zombie] Rift request failed. Check relay.");
+        dz_idle();
+        if (!dz_rift_progress(my_turncount()-turns,adv-my_adventures(),horde-my_mp(),
+            get_property("_shadowRiftCombats").to_int()-fights,remaining-get_property("encountersUntilSRChoice").to_int()))
+            abort("[Don Zombie] Free Rift progress unconfirmed or a resource was spent. No retry. Check relay.");
+        if (have_effect($effect[Shadow Affinity]) >= affinity) {
+            print("[Don Zombie] Shadow Affinity did not count down. Stopping before another fight.","red");
+            return;
+        }
+    }
+    dz_rift_status();
+}
+""",
 'dz_skills.inc': r"""    buffer page = visit_url("campground.php?action=grave");
     int bought = 0;
     // Hunger for healing / capacity and initiative, then get zero-cost Plague Claws.
@@ -1064,7 +1200,34 @@ void dz_tests() {
     dz_expect(dz_can_leave_block(804,0,false,false,false) && !dz_can_leave_block(600,0,false,false,false) && !dz_can_leave_block(806,0,false,false,false),"resume leaves only the block overview");
     dz_expect(!dz_can_leave_block(804,1,false,false,false) && !dz_can_leave_block(804,0,true,false,false),"do not interrupt combat or a multi-fight");
     dz_expect(!dz_can_leave_block(804,0,false,true,false) && !dz_can_leave_block(804,0,false,false,true),"do not interrupt a fight-choice chain");
-    print("[Don Zombie] PASS. All 104 offline checks passed.", "green");
+    location plains = dz_rift_entrance("plains");
+    location pyramid = dz_rift_entrance("pyramid");
+    string brick = "shadow brick";
+    dz_expect(plains == $location[Shadow Rift (The Nearby Plains)] && pyramid == $location[Shadow Rift (The Ancient Buried Pyramid)],"selected entrance retained");
+    dz_expect(dz_rift_entrance("") == $location[none] && dz_rift_entrance("bad") == $location[none],"never guess a Rift");
+    boolean[location] entrances;
+    foreach key in $strings[desertbeach,forestvillage,mclargehuge,beanstalk,manor3,8bit,pyramid,giantcastle,woods,hiddencity,cemetery,plains,town_right]
+        entrances[dz_rift_entrance(key)] = true;
+    dz_expect(count(entrances)==13 && !(entrances contains $location[none]),"distinct named Rift entrances");
+    boolean covered = true;
+    foreach r in auto_allRifts() if (!(entrances contains r) || !dz_is_rift(r)) covered = false;
+    dz_expect(covered && dz_is_rift($location[Shadow Rift]) && !dz_is_rift($location[Noob Cave]),"named and generic Rift guard");
+    dz_expect(auto_isShadowRiftMonster($monster[shadow slab]) && auto_isShadowRiftMonster($monster[shadow orrery]) && !auto_isShadowRiftMonster($monster[Your Shadow]),"protect the tower shadow route");
+    dz_expect(dz_rift_reason("started",0,3,false,pyramid,"items",brick)!="","no paid continuation of unfinished quest");
+    dz_expect(dz_rift_reason("started",1,1,false,pyramid,"items",brick)=="","last free fight for matching drop");
+    dz_expect(dz_rift_reason("started",11,11,false,plains,"items",brick)!="","wrong entrance for item target");
+    dz_expect(dz_rift_reason("started",1,1,false,plains,"artifact","shadow heart")=="","artifact at chosen entrance");
+    dz_expect(dz_rift_reason("started",5,0,false,plains,"artifact","shadow heart")!="","leave choice to player");
+    dz_expect(dz_rift_reason("started",5,1,true,plains,"artifact","shadow heart")!="","preserve lodestone");
+    dz_expect(dz_rift_reason("started",5,1,false,pyramid,"entity","shadow spire")!="","no entity quest");
+    dz_expect(dz_rift_reason("step1",7,1,false,pyramid,"items",brick)!="" && dz_rift_reason("unstarted",7,1,false,pyramid,"items",brick)!="","no restart, hand-in or reaccept");
+    dz_expect(!dz_rift_target($location[Shadow Rift],"items",brick) && !dz_rift_target($location[none],"artifact","shadow heart"),"no fallback to generic Rift");
+    dz_expect(!dz_rift_can_hit(125,100,0,100,3) && !dz_rift_can_hit(124,100,50,100,3),"reject physical only or poor accuracy");
+    dz_expect(dz_rift_can_hit(125,100,40,120,3) && !dz_rift_can_hit(125,100,40,121,3),"check against scaled HP");
+    dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
+    dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
+    dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
+    print("[Don Zombie] PASS. All 123 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1183,10 +1346,11 @@ boolean dz_has_pull(item it) {
 }
 void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4.2  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.3  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_war_status();
+    dz_rift_status();
     dz_cod_status();
     dz_bath_status();
     dz_train_status();
@@ -1214,6 +1378,7 @@ void dz_help() {
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
+    print("don_zombie rift  -  show Rufus and entrance. Add free to attempt free fights now with your current gear.");
     print("don_zombie test  -  offline tests only");
 }
 """,
@@ -1592,6 +1757,7 @@ import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
+import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
@@ -1627,11 +1793,15 @@ boolean candyBlock() { return dz_candy_block(); }
     replace_module(p,'util',util)
     p='autoscend/combat/auto_combat.ash'
     combat=read(p)
+    at='string auto_combatHandler(int round, monster enemy, string text)\n{'
+    combat=once(combat,at,at+'''
+    if (auto_isShadowRiftMonster(enemy))
+        abort("[Don Zombie] Unexpected Rift enemy " + enemy + ". Finish in relay. No automatic Bilious Burst.");''')
     at='set_property("auto_diag_round", round);'
     combat=once(combat,at,at+'\n'+SRC['dz_combat.inc'])
     replace_module(p,'combat',combat)
     # The stock dispatcher checks have_skill before equipping conditional skill gear.
-    # Route only Bloodbathed through this companion. Other effects stay upstream.
+    # Route Bloodbathed through this companion.
     p='autoscend/auto_buff.ash'
     buff=read(p)
     start='case $effect[Bloodbathed]:'
@@ -1639,6 +1809,9 @@ boolean candyBlock() { return dz_candy_block(); }
     if 'auto_wantToBCZ($skill[BCZ: Blood Bath])' not in buff[buff.index(start):buff.index(end)]:
         raise ValueError('Unexpected Autoscend Bloodbathed provider')
     buff=span(buff,start,end,start+'\n        return dz_bath_try(speculative);\n    ')
+    # The stock Shadow Waters provider bypasses the usual adventure handling.
+    buff=span(buff,'case $effect[Shadow Waters]:','case $effect[Shells of the Damned]:',
+        'case $effect[Shadow Waters]:\n\t\treturn false; // Do not use a lodestone or change the Rift entrance.\n\t')
     replace_module(p,'buff',buff)
     p='autoscend/auto_acquire.ash'
     acq=read(p)
@@ -1689,6 +1862,7 @@ boolean candyBlock() { return dz_candy_block(); }
             abort("[Don Zombie] Could not lock the supply list. No next adventure.");
     }''')
     pre=once(pre,'ret = auto_pre_adventure();','''dz_guard();
+        if (dz_is_rift(my_location())) abort("[Don Zombie] Skipping unexpected Shadow Rift entry. Check relay.");
         ret = auto_pre_adventure();
         // Catch even a bypass, late gear change or a level gained during preparation.
         if (ret) dz_check_gear(my_location());''')
@@ -1699,6 +1873,11 @@ boolean candyBlock() { return dz_candy_block(); }
     main=once(main,'scripts/autoscend/auto_pre_adv.ash','scripts/donz/dz_pre.ash')
     main=span(main,'if (!get_property("auto_disableExcavator").to_boolean())','backupSetting("hpAutoRecovery",', '''backupSetting("spadingScript", "donz/dz_watch.ash");
     ''')
+    # An active Rufus quest bypasses the stock daily check and can monopolize doTasks.
+    phone = [line for line in main.splitlines() if 'auto_doPhoneQuest(' in line]
+    if len(phone) != 1 or ''.join(phone[0].split()) != 'if(auto_doPhoneQuest())returntrue;':
+        raise ValueError('Unexpected Autoscend Rufus routing')
+    main=once(main,phone[0],'\t// Optional Rufus quests must never preempt the ascension route.')
     main=once(main,'auto_checkTrainSet();','dz_train_route();')
     main=once(main,'foreach i,task_function,condition_function in task_order[task_path]',
         'boolean dz_checked_war = false;\n\tstring [int,string] tasks = dz_train_tasks(task_order[task_path],dz_train_phase());\n\tforeach i,task_function,condition_function in tasks')

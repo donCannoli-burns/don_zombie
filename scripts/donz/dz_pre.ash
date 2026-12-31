@@ -1113,6 +1113,7 @@ void main()
 	try
 	{
 		dz_guard();
+        if (dz_is_rift(my_location())) abort("[Don Zombie] Skipping unexpected Shadow Rift entry. Check relay.");
         ret = auto_pre_adventure();
         // Catch even a bypass, late gear change or a level gained during preparation.
         if (ret) dz_check_gear(my_location());

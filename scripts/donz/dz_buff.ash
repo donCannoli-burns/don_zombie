@@ -820,23 +820,7 @@ boolean buffMaintain(effect buff, int mp_min, int casts, int turns, boolean spec
 		}																						break;
 	case $effect[Seriously Mutated]:			useItem = $item[Extra-Potent Gremlin Mutagen];	break;
 	case $effect[Shadow Waters]:
-		if(item_amount($item[Rufus\'s shadow lodestone]) > 0)
-		{
-			if(speculative)
-			{
-				return true;
-			}
-			// lodestone will be consumed for a free NC to get this buff
-			// save and restore our location as shadow rifts have a 80% item drop penalty
-			// don't want it unless actually going to a shadow rift
-			location savedLoc = my_location();
-			set_property("auto_disableAdventureHandling", true);
-			autoAdv(auto_availableBrickRift());
-			set_property("auto_disableAdventureHandling", false);
-			set_location(savedLoc);
-			ret = true;
-		}
-		break;
+		return false; // Do not use a lodestone or change the Rift entrance.
 	case $effect[Shells of the Damned]:			useItem = $item[cyan seashell];					break;
 	case $effect[Shield of the Pastalord]:
 		useSkill = $skill[Shield of the Pastalord];

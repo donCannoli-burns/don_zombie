@@ -20,6 +20,7 @@ import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
+import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
@@ -2127,7 +2128,7 @@ boolean doTasks()
 	if(auto_smallCampgroundGear())		return true;
 	auto_lostStomach(false);
 	autoCleanse(); //running turbo only
-	if(auto_doPhoneQuest())				return true;
+	// Optional Rufus quests must never preempt the ascension route.
 	
 	if(auto_doTempleSummit())		return true;
 	if(L8_mountainManSummon())		return true;
@@ -2338,6 +2339,12 @@ void main(string... raw) {
             else { dz_help(); return; }
         }
         dz_prep(profile,preview);
+        return;
+    }
+    if (cmd == "rift") {
+        if (count(args) == 1) dz_rift_status();
+        else if (count(args) == 2 && to_lower_case(args[1]) == "free") dz_rift_free();
+        else dz_help();
         return;
     }
     if (cmd == "train" && count(args) <= 2) {

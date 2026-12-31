@@ -85,6 +85,8 @@ void auto_combatInitialize(int round, monster enemy, string text)
 
 string auto_combatHandler(int round, monster enemy, string text)
 {
+    if (auto_isShadowRiftMonster(enemy))
+        abort("[Don Zombie] Unexpected Rift enemy " + enemy + ". Finish in relay. No automatic Bilious Burst.");
 	if(round > defaultRoundLimit() && !($monsters[The Man, The Big Wisniewski] contains enemy))	//war bosses can go to round 50
 	{
 		if (canUse($skill[Implode Universe]))
