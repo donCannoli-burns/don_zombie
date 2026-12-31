@@ -1,4 +1,4 @@
-// Don Zombie 1.2 | generated companion for loathers/autoscend
+// Don Zombie 1.3 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
@@ -9,9 +9,9 @@ import <donz/dz_core.ash>
 import <donz/dz_diner.ash>
 void main(string event, string meta, string page) {
     if (event != "COMBAT_ROUND" || !dz_current() || my_path() != $path[Zombie Slayer]) return;
-    dz_diner_observe(page);
     int id = last_monster().id;
     if (contains_text(meta, "Deputy Nick Soames")) id = 1220;
+    dz_diner_observe(id,page);
     int lvl = dz_hunter_level(id);
     if (lvl == 0) return;
     boolean won = contains_text(page,"<!--WINWINWIN-->");

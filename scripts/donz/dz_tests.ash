@@ -1,4 +1,4 @@
-// Don Zombie 1.2 | generated companion for loathers/autoscend
+// Don Zombie 1.3 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
@@ -67,13 +67,39 @@ void dz_tests() {
     dz_expect(contains_text(dz_train_layout(false,true,true,true,11),"coal_hopper,logging_mill"),"bridge boost");
     dz_expect(contains_text(dz_train_layout(true,false,false,false,12),"groin_silo,tower_sewage"),"no ore or ML");
     string diner = "Your toy train moves ahead to the <b>Trackside Diner</b>. What a coincidence, the diner is serving more of that food you just found! ";
-    dz_expect(dz_diner_amount(diner+"You acquire an item: <b>good brain</b>")==1,"single brain");
-    dz_expect(dz_diner_amount(diner+"You acquire <b>2 hunter brains</b>")==2,"two brains");
-    dz_expect(dz_diner_amount(diner+"You acquire an item: boss brain (2)")==2,"stacked brain");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: <b>hunter brain</b>")==1,"single hunter brain");
+    dz_expect(dz_diner_amount(diner+"You acquire <b>2 hunter brains</b>")==2,"double hunter brains");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: hunter brain (2)")==2,"stacked hunter brains");
+    string one = "You acquire an item: <b>hunter brain</b>";
+    dz_expect(dz_diner_amount(diner+one+one)==2 && dz_diner_amount(diner+one+win+one)==1,"two Diner tables or one plus a natural drop");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: boss brain (2)")==0,"boss brains excluded");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: good brain")==0,"regular brains excluded");
     dz_expect(dz_diner_amount(diner+"You acquire an item: toast. You acquire an item: hunter brain")==0,"ordinary drop excluded");
-    dz_expect(dz_diner_amount("Your toy train moves ahead to the Trackside Diner. Somebody dropped some food by the tracks. You acquire an item: good brain")==0,"fallback excluded");
-    dz_expect(dz_diner_amount("You acquire an item: good brain")==0,"missing Diner excluded");
-    dz_expect(dz_parse_diner(diner+"You acquire an item: <b>decent brain</b>").kind=="decent","Diner quality");
-    dz_expect(dz_parse_diner(diner+"You acquire <b>2 crappy brains</b> You acquire an item: boss brain").kind=="crappy","first Diner reward only");
-    print("[Don Zombie] PASS. All 57 offline checks passed.", "green");
+    dz_expect(dz_diner_amount("Your toy train moves ahead to the Trackside Diner. Somebody dropped some food by the tracks. You acquire an item: hunter brain")==0,"fallback excluded");
+    dz_expect(dz_diner_amount("You acquire an item: hunter brain")==0,"missing Diner excluded");
+    string loot = win + "You acquire an item: <b>hunter brain</b>";
+    dz_expect(dz_diner_amount(diner+loot)==0 && dz_hunter_drop(1220,diner+loot),"post-win drop distinct from payout");
+    dz_expect(!dz_hunter_drop(1220,diner+"You acquire an item: hunter brain"+win),"opening payout alone cannot queue");
+    dz_expect(dz_hunter_drop(1213,loot) && dz_hunter_drop(1227,loot) && !dz_hunter_drop(100,loot),"only hunter drops");
+    dz_expect(!dz_hunter_drop(1214,win+"You acquire an item: boss brain") && !dz_hunter_drop(1214,"You acquire an item: hunter brain"),"no boss or unresolved drop");
+    string cheese = "You acquire an item: <b>goat cheese</b>";
+    dz_expect(dz_other_food(win+cheese) && !dz_other_food(cheese+win),"food after a win versus stolen food");
+    dz_expect(!dz_other_food(win+one+"You acquire an item: <b>boss brain</b>You acquire an item: <b>good brain</b>"),"brains do not displace the target");
+    boolean aligned = true;
+    for pos from 0 to 15 {
+        string rotated = dz_coal_next(doubled,pos);
+        aligned = aligned && dz_train_valid(rotated) && dz_diner_doubled(rotated) && dz_diner_distance(rotated,pos)==2;
+    }
+    dz_expect(aligned, "coal then Diner in all eight positions, including wraparound");
+    dz_expect(!dz_diner_doubled(dz_train_layout(false,true,true,true,10)), "normal Diner is not doubled");
+    dz_expect(dz_food_free($location[The Haunted Gallery]) && !dz_food_free($location[The Goatlet]) && !dz_food_free($location[none]),"known food drops and empty data");
+    string [int,string] tasks;
+    tasks[0,"auto_earlyRoutingHandling"] = "";
+    tasks[1,"L8_trapperQuest"] = "testCondition";
+    tasks[2,"L3_tavern"] = "otherCondition";
+    tasks[3,"L13_towerAscent"] = "";
+    string [int,string] safe = dz_train_tasks(tasks,"protect");
+    dz_expect(count(safe)==4 && safe[1,"L3_tavern"]=="otherCondition" && safe[2,"L8_trapperQuest"]=="testCondition","preserve quest conditions and no extra fights");
+    dz_expect(dz_train_tasks(tasks,"coal")[1,"L8_trapperQuest"]=="testCondition" && dz_train_tasks(tasks,"")[2,"L3_tavern"]=="otherCondition","coal and normal order");
+    print("[Don Zombie] PASS. All 69 offline checks passed.", "green");
 }

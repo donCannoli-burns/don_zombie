@@ -1,4 +1,4 @@
-// Don Zombie 1.2 | generated companion for loathers/autoscend
+// Don Zombie 1.3 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
@@ -1868,7 +1868,8 @@ boolean process_tasks()
 		task_path = "default";
 	}
 
-	foreach i,task_function,condition_function in task_order[task_path]
+	string [int,string] tasks = dz_train_tasks(task_order[task_path],dz_train_phase());
+	foreach i,task_function,condition_function in tasks
 	{
 		auto_log_debug("Attempting to execute task " + i + " " + task_function);
 		if (condition_function == "" || (call boolean condition_function()))
