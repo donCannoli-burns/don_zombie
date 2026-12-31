@@ -155,5 +155,17 @@ void dz_tests() {
     dz_expect(dz_war_flyer("fratboy")==$item[rock band flyers] && dz_war_flyer("hippy")==$item[jam band flyers],"correct band per uniform");
     dz_expect(dz_flyer_try(9999,true,1) && !dz_flyer_try(10000,true,0),"leave turn-in to the war quest");
     dz_expect(!dz_flyer_try(1319,false,0) && !dz_flyer_try(1319,true,2),"missing flyers and stalled flyer attempts");
-    print("[Don Zombie] PASS. All 94 offline checks passed.", "green");
+    string candyMap = "lDlDDllllDlD";
+    dz_expect(dz_dark_houses(candyMap)==5 && dz_dark_houses("lDlDDlllldlD")==4,"count only unused dark houses from the turn 399 map");
+    dz_expect(dz_dark_houses("dddddlllllll")==0 && dz_dark_houses("lllD")==0 && dz_dark_houses("DDDDDDDDDDDX")==0,"ignore completed and malformed blocks");
+    dz_expect(dz_dark_houses("LLLDLDLdSDDL")==4,"star houses are not fights");
+    string liveHouse = "<a href=choice.php?whichchoice=804&option=3&whichhouse=1><img  src='/trickortreat/house_d4.gif'></a>";
+    dz_expect(dz_house(liveHouse,candyMap,"D")==1,"match a live dark house");
+    dz_expect(dz_house(liveHouse,"ldlDDllllDlD","D")==-1 && dz_house(liveHouse,candyMap,"L")==-1,"reject a used or wrong house");
+    dz_expect(dz_house(replace_string(liveHouse,"house=1","house=11"),candyMap,"D")==11,"house 1 and house 11 are distinct");
+    dz_expect(dz_house("Whoops! You're not actually in a choice adventure",candyMap,"D")==-1,"no selection on missing choice");
+    dz_expect(dz_can_leave_block(804,0,false,false,false) && !dz_can_leave_block(600,0,false,false,false) && !dz_can_leave_block(806,0,false,false,false),"resume leaves only the block overview");
+    dz_expect(!dz_can_leave_block(804,1,false,false,false) && !dz_can_leave_block(804,0,true,false,false),"do not interrupt combat or a multi-fight");
+    dz_expect(!dz_can_leave_block(804,0,false,true,false) && !dz_can_leave_block(804,0,false,false,true),"do not interrupt a fight-choice chain");
+    print("[Don Zombie] PASS. All 104 offline checks passed.", "green");
 }

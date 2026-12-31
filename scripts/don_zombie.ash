@@ -21,6 +21,7 @@ import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
 import <donz/dz_tools.ash>
+import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>
@@ -131,7 +132,7 @@ import <autoscend/quests/level_10.ash>
 import <autoscend/quests/level_11.ash>
 import <autoscend/quests/level_12.ash>
 import <donz/dz_tower.ash>
-import <autoscend/quests/level_any.ash>
+import <donz/dz_any.ash>
 import <autoscend/quests/optional.ash>
 
 void initializeSettings() {

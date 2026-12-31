@@ -7,7 +7,20 @@
 // User-facing tools. Setup always borrows from the character's current clan.
 void dz_idle() {
     if (current_round() > 0 || handling_choice() || in_multi_fight() || choice_follows_fight() || fight_follows_choice())
-        abort("[Don Zombie] Finish your open fight or choice in relay first.");
+        abort("[Don Zombie] Finish the open encounter in relay first. Round " + current_round() +
+            " | choice " + (handling_choice() ? last_choice() : 0) + " | multi-fight " + in_multi_fight() +
+            " | choice after fight " + choice_follows_fight() + " | fight after choice " + fight_follows_choice());
+}
+boolean dz_can_leave_block(int choice, int round, boolean multi, boolean pendingChoice, boolean pendingFight) {
+    return choice == 804 && round == 0 && !multi && !pendingChoice && !pendingFight;
+}
+void dz_resume_idle() {
+    // Choice 804 is walk-away. Avoid submitting any option to a stale choice.
+    if (handling_choice() && dz_can_leave_block(last_choice(),current_round(),in_multi_fight(),choice_follows_fight(),fight_follows_choice())) {
+        print("[Don Zombie] Leaving the Trick-or-Treating map before continuing.", "blue");
+        visit_url("main.php");
+    }
+    dz_idle();
 }
 void dz_need_booth() {
     if (get_clan_id() <= 0 || item_amount($item[Clan VIP Lounge key]) < 1)
@@ -73,11 +86,12 @@ void dz_manual_check() {
     else abort("Could not verify the check. Inspect the fight in relay.");
 }
 void dz_start(boolean waive) {
-    dz_idle();
     if (my_path() != $path[Zombie Slayer] || my_class() != $class[Zombie Master] || in_hardcore() || get_property("kingLiberated").to_boolean())
         abort("[Don Zombie] Start a Softcore Zombie Slayer ascension first.");
     if (get_auto_attack() != 0) abort("Use autoattack 0 first. An autoattack can kill the deputy before the check.");
     if (get_property("auto_turbo").to_boolean()) abort("Use set auto_turbo = false before using this route.");
+    if (waive) dz_idle();
+    else dz_resume_idle();
     if (!waive && !dz_done(dz_state())) dz_need_booth();
     if (!dz_current()) {
         set_property("donZ_hunter",0);
@@ -106,7 +120,7 @@ boolean dz_has_pull(item it) {
 }
 void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4.1  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.2  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_war_status();

@@ -9,6 +9,121 @@ import tempfile
 # Local adaptation of loathers/autoscend. CC BY-NC-SA 4.0.
 # https://github.com/loathers/autoscend | https://creativecommons.org/licenses/by-nc-sa/4.0/
 SRC = {
+'dz_candy.ash': r"""// Counting free fights must never open the town map. KoLmafia tracks
+// unvisited dark houses as uppercase D and marks a selection before reply.
+boolean dz_block_valid(string block) {
+    return find(create_matcher("^[DdLlSs]{12}$",block));
+}
+int dz_dark_houses(string block) {
+    if (!dz_block_valid(block)) return 0;
+    int n = 0;
+    matcher dark = create_matcher("D",block);
+    while (find(dark)) n++;
+    return n;
+}
+boolean dz_block_paused = false;
+int dz_candy_left() {
+    if (dz_block_paused || !auto_is_valid($item[map to a candy-rich block])) return 0;
+    if (!get_property("_mapToACandyRichBlockUsed").to_boolean())
+        return item_amount($item[map to a candy-rich block]) > 0 ? 5 : 0;
+    return dz_dark_houses(get_property("_trickOrTreatBlock"));
+}
+// Require a live link, the right kind of house and an unused matching slot.
+// A cached layout alone is insufficient to send a house selection.
+int dz_house(string page, string block, string kind) {
+    if (!dz_block_valid(block) || !(kind == "D" || kind == "L" || kind == "S")) return -1;
+    string image = kind == "S" ? "starhouse" : "house_" + to_lower_case(kind);
+    for i from 0 to 11 {
+        if (substring(block,i,i+1) != kind) continue;
+        if (find(create_matcher("whichhouse="+i+"['\"]?[^0-9>]*>\\s*<img[^>]*?/"+image+"[0-9]*\\.gif",page))) return i;
+    }
+    return -1;
+}
+string dz_block_page() {
+    string page = visit_url("place.php?whichplace=town&action=town_trickortreat");
+    if (handling_choice() && last_choice()==804 && current_round()==0 && dz_block_valid(get_property("_trickOrTreatBlock"))) return page;
+    return "";
+}
+boolean dz_pause_block(string reason) {
+    dz_block_paused = true;
+    dz_resume_idle();
+    print("[Don Zombie] Skipping further candy houses this invocation. " + reason,"red");
+    return false;
+}
+string dz_knock(int house) {
+    if (!handling_choice() || !dz_can_leave_block(last_choice(),current_round(),in_multi_fight(),choice_follows_fight(),fight_follows_choice()) || house<0 || house>11)
+        abort("[Don Zombie] Candy house no longer available. Check relay.");
+    return visit_url("choice.php?whichchoice=804&option=3&whichhouse="+house+"&pwd");
+}
+boolean dz_candy_block() {
+    if (dz_block_paused || !auto_is_valid($item[map to a candy-rich block])) return false;
+    boolean fresh = !get_property("_mapToACandyRichBlockUsed").to_boolean();
+    string block = get_property("_trickOrTreatBlock");
+    if (fresh && item_amount($item[map to a candy-rich block]) < 1) return false;
+    if (!fresh && (!dz_block_valid(block) || !find(create_matcher("[DLS]",block)))) return false;
+    dz_guard();
+    dz_resume_idle();
+    string suit = candyBlockOutfit("treat");
+    if (suit == "") return dz_pause_block("No usable costume.");
+    if (fresh || find(create_matcher("[LS]",block))) {
+        if (!is_wearing_outfit(suit) && !outfit(suit)) return dz_pause_block("Could not wear the costume.");
+        if (fresh) {
+            string old = get_property("choiceAdventure804");
+            try {
+                set_property("choiceAdventure804",2);
+                use(1,$item[map to a candy-rich block]);
+            } finally {
+                set_property("choiceAdventure804",old);
+            }
+            dz_resume_idle();
+            if (!get_property("_mapToACandyRichBlockUsed").to_boolean()) return dz_pause_block("Map use unconfirmed.");
+        }
+        string page = dz_block_page();
+        boolean [int] visited;
+        for attempt from 1 to 12 {
+            block = get_property("_trickOrTreatBlock");
+            int house = dz_house(page,block,"L");
+            boolean star = house < 0;
+            if (star) house = dz_house(page,block,"S");
+            if (house < 0) break;
+            if (visited contains house) return dz_pause_block("House still offered after selection.");
+            visited[house] = true;
+            page = dz_knock(house);
+            if (star && handling_choice() && last_choice()==806 && current_round()==0) page = run_choice(2);
+            if (!handling_choice() || last_choice()!=804) {
+                dz_idle();
+                page = dz_block_page();
+            }
+        }
+        dz_resume_idle();
+        if (dz_candy_left()==0) return count(visited)>0;
+    }
+
+    // Pre-adventure can use A Zombie Master's Bait (or other choices).
+    // Finish it BEFORE opening 804. Never post a house to the old page.
+    set_property("nextAdventure",$location[Noob Cave]);
+    if (!autoOutfit(suit)) return dz_pause_block("Could not reserve the costume.");
+    if (!cli_execute("call donz/dz_pre.ash")) abort("[Don Zombie] Candy fight preparation failed.");
+    dz_guard();
+    dz_resume_idle();
+    if (!is_wearing_outfit(suit)) return dz_pause_block("Costume changed during preparation.");
+    remove_property("_auto_combatState");
+    set_property("auto_diag_round",0);
+    string page = dz_block_page();
+    int house = dz_house(page,get_property("_trickOrTreatBlock"),"D");
+    if (house < 0) return dz_pause_block("No live dark house available.");
+    print("[Don Zombie] Trick-or-Treating at dark house " + house + ".", "blue");
+    dz_knock(house);
+    if (current_round() < 1 && !fight_follows_choice())
+        return dz_pause_block("No confirmed fight. Leaving the map for manual use.");
+    run_combat("auto_combatHandler");
+    if (choice_follows_fight() && !handling_choice() && current_round()==0 && !in_multi_fight())
+        visit_url("choice.php?forceoption=0");
+    dz_resume_idle();
+    cli_execute("auto_post_adv");
+    return true;
+}
+""",
 'dz_cod.ash': r"""// A plan is a multiset. Keep matches in their original sockets, including
 // duplicates, and fill empty slots before displacing unrelated gems.
 slot dz_socket(int n) { return to_slot("codpiece" + n); }
@@ -937,13 +1052,38 @@ void dz_tests() {
     dz_expect(dz_war_flyer("fratboy")==$item[rock band flyers] && dz_war_flyer("hippy")==$item[jam band flyers],"correct band per uniform");
     dz_expect(dz_flyer_try(9999,true,1) && !dz_flyer_try(10000,true,0),"leave turn-in to the war quest");
     dz_expect(!dz_flyer_try(1319,false,0) && !dz_flyer_try(1319,true,2),"missing flyers and stalled flyer attempts");
-    print("[Don Zombie] PASS. All 94 offline checks passed.", "green");
+    string candyMap = "lDlDDllllDlD";
+    dz_expect(dz_dark_houses(candyMap)==5 && dz_dark_houses("lDlDDlllldlD")==4,"count only unused dark houses from the turn 399 map");
+    dz_expect(dz_dark_houses("dddddlllllll")==0 && dz_dark_houses("lllD")==0 && dz_dark_houses("DDDDDDDDDDDX")==0,"ignore completed and malformed blocks");
+    dz_expect(dz_dark_houses("LLLDLDLdSDDL")==4,"star houses are not fights");
+    string liveHouse = "<a href=choice.php?whichchoice=804&option=3&whichhouse=1><img  src='/trickortreat/house_d4.gif'></a>";
+    dz_expect(dz_house(liveHouse,candyMap,"D")==1,"match a live dark house");
+    dz_expect(dz_house(liveHouse,"ldlDDllllDlD","D")==-1 && dz_house(liveHouse,candyMap,"L")==-1,"reject a used or wrong house");
+    dz_expect(dz_house(replace_string(liveHouse,"house=1","house=11"),candyMap,"D")==11,"house 1 and house 11 are distinct");
+    dz_expect(dz_house("Whoops! You're not actually in a choice adventure",candyMap,"D")==-1,"no selection on missing choice");
+    dz_expect(dz_can_leave_block(804,0,false,false,false) && !dz_can_leave_block(600,0,false,false,false) && !dz_can_leave_block(806,0,false,false,false),"resume leaves only the block overview");
+    dz_expect(!dz_can_leave_block(804,1,false,false,false) && !dz_can_leave_block(804,0,true,false,false),"do not interrupt combat or a multi-fight");
+    dz_expect(!dz_can_leave_block(804,0,false,true,false) && !dz_can_leave_block(804,0,false,false,true),"do not interrupt a fight-choice chain");
+    print("[Don Zombie] PASS. All 104 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
 void dz_idle() {
     if (current_round() > 0 || handling_choice() || in_multi_fight() || choice_follows_fight() || fight_follows_choice())
-        abort("[Don Zombie] Finish your open fight or choice in relay first.");
+        abort("[Don Zombie] Finish the open encounter in relay first. Round " + current_round() +
+            " | choice " + (handling_choice() ? last_choice() : 0) + " | multi-fight " + in_multi_fight() +
+            " | choice after fight " + choice_follows_fight() + " | fight after choice " + fight_follows_choice());
+}
+boolean dz_can_leave_block(int choice, int round, boolean multi, boolean pendingChoice, boolean pendingFight) {
+    return choice == 804 && round == 0 && !multi && !pendingChoice && !pendingFight;
+}
+void dz_resume_idle() {
+    // Choice 804 is walk-away. Avoid submitting any option to a stale choice.
+    if (handling_choice() && dz_can_leave_block(last_choice(),current_round(),in_multi_fight(),choice_follows_fight(),fight_follows_choice())) {
+        print("[Don Zombie] Leaving the Trick-or-Treating map before continuing.", "blue");
+        visit_url("main.php");
+    }
+    dz_idle();
 }
 void dz_need_booth() {
     if (get_clan_id() <= 0 || item_amount($item[Clan VIP Lounge key]) < 1)
@@ -1009,11 +1149,12 @@ void dz_manual_check() {
     else abort("Could not verify the check. Inspect the fight in relay.");
 }
 void dz_start(boolean waive) {
-    dz_idle();
     if (my_path() != $path[Zombie Slayer] || my_class() != $class[Zombie Master] || in_hardcore() || get_property("kingLiberated").to_boolean())
         abort("[Don Zombie] Start a Softcore Zombie Slayer ascension first.");
     if (get_auto_attack() != 0) abort("Use autoattack 0 first. An autoattack can kill the deputy before the check.");
     if (get_property("auto_turbo").to_boolean()) abort("Use set auto_turbo = false before using this route.");
+    if (waive) dz_idle();
+    else dz_resume_idle();
     if (!waive && !dz_done(dz_state())) dz_need_booth();
     if (!dz_current()) {
         set_property("donZ_hunter",0);
@@ -1042,7 +1183,7 @@ boolean dz_has_pull(item it) {
 }
 void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4.1  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.2  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_war_status();
@@ -1344,7 +1485,7 @@ boolean dz_war_recover() {
         get_property("_auto_doneToday").to_boolean() || !auto_unreservedAdvRemaining() ||
         my_inebriety() > inebriety_limit()) return false;
     dz_guard();
-    dz_idle();
+    dz_resume_idle();
     string side = auto_warSide();
     int remaining = auto_warEnemiesRemaining();
     int score = get_property("flyeredML").to_int();
@@ -1365,7 +1506,7 @@ boolean dz_war_recover() {
         // This helper tries free fights first, then compares the cost of a
         // scaling zone against the battlefield turns saved by the Arena.
         boolean acted = L12_lastDitchFlyer();
-        dz_idle();
+        dz_resume_idle();
         int after = get_property("flyeredML").to_int();
         if (acted || turns != my_turncount() || adv != my_adventures() || score != after) {
             if (after <= score) dz_flyer_misses++;
@@ -1384,7 +1525,7 @@ boolean dz_war_recover() {
     print("[Don Zombie] No useful flyer fight. Continuing on " + field + " | " + remaining + " enemies left.", "blue");
     equipWarOutfit();
     if (!autoAdv(1,field)) abort("[Don Zombie] Battlefield adventure failed. Check the island map and uniform in relay.");
-    dz_idle();
+    dz_resume_idle();
     if (auto_warEnemiesRemaining() >= remaining) dz_field_misses++;
     else dz_field_misses = 0;
     return true;
@@ -1452,6 +1593,7 @@ import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
 import <donz/dz_tools.ash>
+import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>''')
@@ -1460,6 +1602,13 @@ import <donz/dz_tests.ash>''')
         new='donz/dz_'+name+'.ash'
         main=once(main,'import <'+path+'>','import <'+new+'>')
         output[new]=body
+    # Isolate both candy callers (free-fight bookkeeping and candy acquisition).
+    p='autoscend/quests/level_any.ash'
+    quests=span(read(p),'int freeCandyFightsLeft()', 'string candyBlockOutfit(string type)', '''int freeCandyFightsLeft() { return dz_candy_left(); }
+boolean candyBlock() { return dz_candy_block(); }
+
+''')
+    replace_module(p,'any','\n'.join((line[1:] if line.startswith(' \t') else line).rstrip() for line in quests.splitlines()).rstrip()+'\n')
     p='autoscend/auto_equipment.ash'
     equipment=read(p)
     # Put the same candidate into the speculative and applied final loadout.

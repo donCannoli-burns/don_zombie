@@ -41,7 +41,7 @@ boolean dz_war_recover() {
         get_property("_auto_doneToday").to_boolean() || !auto_unreservedAdvRemaining() ||
         my_inebriety() > inebriety_limit()) return false;
     dz_guard();
-    dz_idle();
+    dz_resume_idle();
     string side = auto_warSide();
     int remaining = auto_warEnemiesRemaining();
     int score = get_property("flyeredML").to_int();
@@ -62,7 +62,7 @@ boolean dz_war_recover() {
         // This helper tries free fights first, then compares the cost of a
         // scaling zone against the battlefield turns saved by the Arena.
         boolean acted = L12_lastDitchFlyer();
-        dz_idle();
+        dz_resume_idle();
         int after = get_property("flyeredML").to_int();
         if (acted || turns != my_turncount() || adv != my_adventures() || score != after) {
             if (after <= score) dz_flyer_misses++;
@@ -81,7 +81,7 @@ boolean dz_war_recover() {
     print("[Don Zombie] No useful flyer fight. Continuing on " + field + " | " + remaining + " enemies left.", "blue");
     equipWarOutfit();
     if (!autoAdv(1,field)) abort("[Don Zombie] Battlefield adventure failed. Check the island map and uniform in relay.");
-    dz_idle();
+    dz_resume_idle();
     if (auto_warEnemiesRemaining() >= remaining) dz_field_misses++;
     else dz_field_misses = 0;
     return true;
