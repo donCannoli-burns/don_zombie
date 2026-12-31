@@ -42,7 +42,7 @@ import <autoscend/auto_monsterparts.ash>
 import <autoscend/auto_powerlevel.ash>
 import <autoscend/auto_providers.ash>
 import <autoscend/auto_restore.ash>
-import <autoscend/auto_routing.ash>
+import <donz/dz_routing.ash>
 import <autoscend/auto_settings.ash>
 import <autoscend/auto_sim.ash>
 import <donz/dz_util.ash>
@@ -131,7 +131,7 @@ import <autoscend/quests/level_08.ash>
 import <autoscend/quests/level_09.ash>
 import <autoscend/quests/level_10.ash>
 import <autoscend/quests/level_11.ash>
-import <autoscend/quests/level_12.ash>
+import <donz/dz_island.ash>
 import <donz/dz_tower.ash>
 import <donz/dz_any.ash>
 import <autoscend/quests/optional.ash>

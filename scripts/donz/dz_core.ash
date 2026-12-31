@@ -136,8 +136,16 @@ void dz_guard() {
     if (dz_state() != "waiting")
         abort("[Don Zombie] Pistol result needs review. Check the fight in relay and clan booth. Use don_zombie retry only if still eligible, or waive to finish without verified credit.");
 }
+string dz_field_uniform(location where) {
+    if (where == $location[The Battlefield (Frat Uniform)]) return "Frat Warrior Fatigues";
+    if (where == $location[The Battlefield (Hippy Uniform)]) return "War Hippy Fatigues";
+    return "";
+}
 void dz_check_gear(location where) {
     dz_guard();
+    string uniform = dz_field_uniform(where);
+    if (uniform != "" && !is_wearing_outfit(uniform))
+        abort("[Don Zombie] Battlefield gear changed during preparation. Check " + uniform + " before resuming.");
     if (dz_locked_offhand == $item[unstable fulminate] && equipped_item($slot[off-hand]) != dz_locked_offhand)
         abort("[Don Zombie] The unstable fulminate came off before the Boiler Room. Check gear before resuming.");
     if (!dz_window(my_level(),where.wanderers,dz_state()) || dz_armed()) return;

@@ -174,6 +174,15 @@ void dz_tests() {
     dz_expect(dz_war_flyer("fratboy")==$item[rock band flyers] && dz_war_flyer("hippy")==$item[jam band flyers],"correct band per uniform");
     dz_expect(dz_flyer_try(9999,true,1) && !dz_flyer_try(10000,true,0),"leave turn-in to the war quest");
     dz_expect(!dz_flyer_try(1319,false,0) && !dz_flyer_try(1319,true,2),"missing flyers and stalled flyer attempts");
+    // At 64 with three frat credits, a hippy Orchard is closed. Only the
+    // Nuns can still be added if the Farm also went to the hippies.
+    dz_expect(dz_war_waits(64,31,7) == 8 && dz_war_waits(64,23,7) == 0,"exclude an opposing Orchard at 64");
+    dz_expect(dz_war_waits(191,23,7) == 0 && dz_war_waits(192,23,7) == 16,"Nuns unlock with three actual bonuses");
+    dz_expect(dz_war_waits(458,23,23) == 0 && dz_war_waits(458,55,23) == 32,"distinguish a closed Farm from an open Farm");
+    dz_expect(dz_war_waits(458,15,15) == 0 && !dz_arena_only("hippy",458,15,15),"hippy route with opposing Junkyard and Arena");
+    dz_expect(dz_field_uniform(dz_field("fratboy")) == "Frat Warrior Fatigues","frat uniform on the frat route");
+    dz_expect(dz_field_uniform(dz_field("hippy")) == "War Hippy Fatigues","hippy uniform on the hippy route");
+    dz_expect(dz_field("unknown") == $location[none] && dz_field_uniform($location[Sonofa Beach]) == "","no implicit side or uniform outside the battlefield");
     string candyMap = "lDlDDllllDlD";
     dz_expect(dz_dark_houses(candyMap)==5 && dz_dark_houses("lDlDDlllldlD")==4,"count only unused dark houses from the turn 399 map");
     dz_expect(dz_dark_houses("dddddlllllll")==0 && dz_dark_houses("lllD")==0 && dz_dark_houses("DDDDDDDDDDDX")==0,"ignore completed and malformed blocks");
@@ -213,5 +222,5 @@ void dz_tests() {
     dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
     dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
     dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
-    print("[Don Zombie] PASS. All 140 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 147 offline checks passed.", "green");
 }
