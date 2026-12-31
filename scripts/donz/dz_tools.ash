@@ -85,6 +85,19 @@ void dz_manual_check() {
     else if (dz_primed(t)) print("Supply check registered. Win in relay and look for the clan supplies message.", "blue");
     else abort("Could not verify the check. Inspect the fight in relay.");
 }
+void dz_pistol_config(string action) {
+    if (action == "donated") {
+        if (!dz_can_declare_pistol()) abort("[Don Zombie] Declare a donation during a Softcore Zombie Slayer run.");
+        dz_idle();
+        set_property("_donZ_manualPistolScope",dz_pistol_scope());
+        set_property("_manualPistolDonation",true);
+    } else if (action == "off") {
+        dz_clear_manual_pistol();
+    }
+    string note = dz_pistol_note();
+    if (note != "") note += " | saved state " + dz_saved_pistol();
+    print("[Don Zombie] Pistol " + dz_state() + note, "blue");
+}
 void dz_start(boolean waive) {
     if (my_path() != $path[Zombie Slayer] || my_class() != $class[Zombie Master] || in_hardcore() || get_property("kingLiberated").to_boolean())
         abort("[Don Zombie] Start a Softcore Zombie Slayer ascension first.");
@@ -104,7 +117,7 @@ void dz_start(boolean waive) {
     if (waive && !dz_done(dz_state())) dz_record("waived");
     dz_guard();
     if (!dz_done(dz_state())) dz_list();
-    print("[Don Zombie] Run " + dz_run_key() + " | " + get_clan_name() + " | pistol " + dz_state() + " | " + pulls_remaining() + " pulls", "blue");
+    print("[Don Zombie] Run " + dz_run_key() + " | " + get_clan_name() + " | pistol " + dz_state() + " | " + pulls_remaining() + " pulls" + dz_pistol_note(), "blue");
 }
 item [int] dz_openers() {
     item [int] order;
@@ -120,7 +133,7 @@ boolean dz_has_pull(item it) {
 }
 void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4.4  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.5  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_war_status();
@@ -129,12 +142,13 @@ void dz_status() {
     dz_bath_status();
     dz_train_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
+    dz_pistol_config("");
     if (dz_current()) {
-        print("Pinned clan #" + get_property("donZ_clan") + " | pistol " + dz_state() + " | last change at turn " + get_property("donZ_turn"));
+        print("Pinned clan #" + get_property("donZ_clan") + " | saved state last changed at turn " + get_property("donZ_turn"));
         int h = get_property("donZ_hunter").to_int();
         if (h > 0) print("Highest observed hunter = " + (1212+h).to_monster() + " at turn " + get_property("donZ_hunterTurn"));
         if (h == 7 && my_level() >= 8 && !dz_done(dz_state())) print("The deputy is next in sequence. Keep the list equipped in wandering zones.", "blue");
-    } else print("No local record for this ascension. Start before the deputy encounter.");
+    } else if (!dz_done(dz_state())) print("No local record for this ascension. Start before the deputy encounter.");
     print("Opening candidates in storage, in priority order (up to three on day one)");
     foreach i,it in dz_openers() if (dz_has_pull(it)) print("  " + it);
     print("Quest stock in Hagnk's. The route checks needs as you play.");
@@ -149,6 +163,7 @@ void dz_help() {
     print("don_zombie prep [items|pool|cold|init] [sim]  -  aftercore Codpiece setup and checks. Add sim to preview.");
     print("don_zombie prep raid  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
     print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
+    print("don_zombie pistol [donated|off]  -  show, declare or clear a manual donation. Expires at rollover or ascension.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");

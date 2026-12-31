@@ -5,7 +5,7 @@
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
 // verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 string dz_gear_max(string req) {
-    return dz_list_goals(dz_cod_max(req),dz_list_locked);
+    return dz_list_goals(dz_cod_max(req),dz_locked_offhand != $item[none]);
 }
 
 string getMaximizeSlotPref(slot s)

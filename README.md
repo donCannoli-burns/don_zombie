@@ -1,4 +1,4 @@
-# Don Zombie 1.4.4
+# Don Zombie 1.4.5
 
 A KoLmafia companion for **Softcore Zombie Slayer**. It runs Autoscend's quests, sets a short opening pull list and tries to earn the clan's Sheriff pistol contribution while you advance. Start each new ascension yourself. It never starts the next one.
 
@@ -52,7 +52,7 @@ I recommend five massive gemstones for the general route. They help across sever
 ## First run
 
 1. In KoLmafia, review Autoscend's relay settings, especially shopping, resource usage, end-of-day consumption and tower stops. **Running spends adventures and can use pulls, Meat, consumables, daily resources and booth picks.** The opening pull limit does not cap spending elsewhere.
-2. Manually ascend into Softcore Zombie Slayer. Finish any open intro choice. Join the clan you want to credit. Have a VIP Lounge key, an installed clan photo booth and a free prop pick or an existing supply list. Begin before the deputy fight, ideally on turn zero.
+2. Manually ascend into Softcore Zombie Slayer. Finish any open intro choice. Join the clan you want to credit. Have a VIP Lounge key, an installed clan photo booth and a free prop pick or an existing supply list. For automatic tracking, begin before the deputy fight, ideally on turn zero. If you already contributed this run, see [Starting after a manual donation](#starting-after-a-manual-donation).
 3. Run these commands separately in the gCLI.
 
 ```
@@ -152,13 +152,28 @@ These commands only display or change settings. Use your normal `don_zombie run`
 - General pre-adventure preparation skips new casts when targeting noncombats. Explicit quest requests for high ML, such as Oil Peak or the Defiled Cranny, can still use the effect. A queued forced noncombat blocks both. The route never extends an active Bloodbathed effect.
 - If the effect or cast count is uncertain, check `don_zombie ml` and the session log. The daily marker `_donZ_bathPending` prevents repeating a spend at the same cast count. It stops blocking when the recorded count advances or at rollover.
 
+## Starting after a manual donation
+
+If you **already contributed the Sheriff pistol supplies this ascension** and Don Zombie missed the fight, finish any open encounter and run these commands separately in the gCLI.
+
+```
+don_zombie pistol donated
+don_zombie run
+```
+
+The first command sets `_manualPistolDonation` for this character, day and ascension. It works even before your first scripted turn. The summary shows `Pistol donated` with a manual label. Don Zombie skips booth setup and releases the supply list so the Haunted Boiler Room can use the unstable fulminate. This declaration changes only local routing. It spends no turns, grants no clan credit and leaves the saved combat result alone.
+
+Use `don_zombie pistol` to check the result or `don_zombie pistol off` to undo the declaration. KoLmafia clears it at rollover. On the next ascension, Don Zombie discards a stale declaration the first time it checks the pistol. The original saved result applies again within the same ascension. If you still need the override after rollover, declare it again.
+
+You can also use `set _manualPistolDonation = true` or `set _manualPistolDonation = false`. After setting it to true directly, run `don_zombie pistol` in the same ascension to bind it to this run. The `don_zombie pistol donated` command does both steps immediately.
+
 ## Protecting the contribution
 
 The deputy follows the earlier hunters. The script tries to defeat those hunters in order. Starting at level 8 it forces the list into the off-hand in zones marked for wanderers until the pistol is resolved. It checks the pinned clan and puts Check for photo booth supplies before the normal attack against Deputy Nick Soames & Earl. A qualifying win contributes to the clan unlock. A successful check by itself does not establish a win.
 
 If the script stopped in the Hidden Bowling Alley because the list came off, run `git update donCannoli-burns-don_zombie`, then `don_zombie test` and your usual `don_zombie run` command. Leave the pistol check enabled. No retry or waiver is needed for this gear stop.
 
-While the list is required, the final Maximizer pass ignores conflicting off-hand items and two-handed weapons. Later stat-gain and HP/MP checks preserve the same slots, so you can still use the candy cane sword cane for bowling. If a late swap displaces a verified list, the script tries to put it back once when the weapon allows it. It stops if it cannot verify the list or needs the Boiler Room's unstable fulminate. Normal gear choices resume outside wandering zones or once the pistol check is resolved.
+While the list is required, the final Maximizer pass ignores conflicting off-hand items and two-handed weapons. The script also clears those conflicting requests from Autoscend’s equipment plan for the current adventure. That keeps the post-combat Maximizer from demanding the McHugeLarge left pole while the off-hand is locked. Later stat-gain and HP/MP checks preserve the same slots, so you can still use the candy cane sword cane for bowling. If a late swap displaces a verified list, the script tries to put it back once when the weapon allows it. If the pistol is pending and the Boiler Room requires the unstable fulminate, the script stops so you can resolve the deputy elsewhere. Once the pistol check is resolved, it keeps the fulminate equipped in the Boiler Room. It stops before adventuring if either required item comes off and cannot be verified.
 
 Use `don_zombie status` to inspect the local record. It tracks fights seen during this script's runs. It cannot reconstruct earlier manual play or read the exact clan-wide progress. The script temporarily uses the spadingScript slot for combat observations, so a normal observer such as Excavator will not run during that period. Autoscend's setting restoration runs on normal exits and handled aborts. If the client crashes, check that your usual scripts are restored before resuming.
 
@@ -166,12 +181,13 @@ Use `don_zombie status` to inspect the local record. It tracks fights seen durin
 | --- | --- |
 | waiting | Keep questing. If gear conflicts, resolve the conflict before continuing. |
 | requested / primed | The check was requested or acknowledged. If stopped, inspect the open fight in relay before issuing another command. |
-| donated | The victory included a matching pistol supply message for the pinned clan. Continue the run. |
+| donated | The script saw a victory and matching pistol supply message for the pinned clan. |
+| donated with a manual label | You declared a contribution. Use `don_zombie pistol` to see the saved result. |
 | unlocked | KoL says the clan has enough supplies. Continue the run. |
 | unverified | Inspect the session log and booth. The script will not count an unconfirmed win as a donation. |
 | waived | You chose to skip the remaining pistol check for this ascension. |
 
-If the deputy fight is open with the list equipped and the check still available, use `don_zombie check` before attacking. If you have no skill, avoid attacking and inspect the fight in relay. After a confirmed escape or loss where the encounter is still available, use `don_zombie retry` and then resume. A defeated deputy cannot be retried that ascension. If you already defeated the deputy manually or accept an unverified result, `don_zombie waive` releases the check for this ascension only. It does not grant or record a donation. Then resume with your preferred run command.
+If the deputy fight is open with the list equipped and the check still available, use `don_zombie check` before attacking. If you have no skill, avoid attacking and inspect the fight in relay. After a confirmed escape or loss where the encounter is still available, use `don_zombie retry` and then resume. A defeated deputy cannot be retried that ascension. If you want to skip the check for the rest of this ascension, `don_zombie waive` releases the check for this ascension only. It does not grant or record a donation. Then resume with your preferred run command.
 
 ## The other Sheriff props
 
@@ -183,9 +199,9 @@ The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Ches
 
 ## Maintenance and scope
 
-For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Its character preferences begin with `donZ_`.
+For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Character preferences use `donZ_`, `_donZ_` and `_manualPistolDonation`.
 
-KoLmafia r29577 verified the main script, pre-adventure hook and observer. An offline replay reproduced the Hidden Bowling Alley stop on 1.4.3. On 1.4.4 the same gear passes kept the list and equipped the cane. The 131 embedded tests include supply list protection, Rift entrance and quest checks, combat limits, candy-map parsing, encounter guards, Island War routing, Codpiece presets, free pulls, Maximizer goals, ML limits, costs, train layouts, cooldowns and reward parsing. Mock sessions tested leaving choice 804 on resume, retaining unrelated choices, preparing before a house selection, and handling successful and failed fight requests. An offline replay reproduced the level 13 stall at 1,319 flyer ML. With simulated encounters and sidequest hand-ins, both the Arena and battlefield fallback routes reached the war boss. Simulated Codpiece tests covered returning all three free pulls, repeat runs, all four presets, incomplete responses, refused changes and in-run equipment scoring. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, socket edit, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
+KoLmafia r29577 verified the main script, pre-adventure hook and observer. An offline replay reproduced the Hidden Bowling Alley stop on 1.4.3. On 1.4.4 the same gear passes kept the list and equipped the cane. A Haunted Laundry Room replay checked the separate Autoscend post-combat Maximizer pass with the off-hand locked. On 1.4.5, offline sessions tested declaring a donation before the first scripted turn, undoing it, preserving a confirmed result, rollover and same-day ascension. Boiler Room replays covered a pending donation, a manual declaration and a late loss of the fulminate. The 140 embedded tests include manual donation handling, supply list protection, Rift entrance and quest checks, combat limits, candy-map parsing, encounter guards, Island War routing, Codpiece presets, free pulls, Maximizer goals, ML limits, costs, train layouts, cooldowns and reward parsing. Mock sessions tested leaving choice 804 on resume, retaining unrelated choices, preparing before a house selection, and handling successful and failed fight requests. An offline replay reproduced the level 13 stall at 1,319 flyer ML. With simulated encounters and sidequest hand-ins, both the Arena and battlefield fallback routes reached the war boss. Simulated Codpiece tests covered returning all three free pulls, repeat runs, all four presets, incomplete responses, refused changes and in-run equipment scoring. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, hunter drops, paired Diner rewards, food replacement, duplicate pages and ascension resets. A replay checked the order and conditions of all 54 Zombie Slayer tasks. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, socket edit, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
 
 ### References and license
 

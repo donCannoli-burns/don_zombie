@@ -11,9 +11,46 @@ string dz_run_key() {
 boolean dz_current() {
     return get_property("donZ_run") == dz_run_key();
 }
-string dz_state() {
+string dz_saved_pistol() {
     if (!dz_current()) return "waiting";
     return get_property("donZ_pistol");
+}
+// Both custom preferences are daily. Bind them to the character, ascension
+// and game day as well, since a second ascension can start before rollover.
+string dz_pistol_scope() {
+    return dz_run_key() + "/" + my_daycount();
+}
+void dz_clear_manual_pistol() {
+    remove_property("_manualPistolDonation");
+    remove_property("_donZ_manualPistolScope");
+}
+boolean dz_can_declare_pistol() {
+    return my_id().to_int() > 0 && my_path() == $path[Zombie Slayer] &&
+        my_class() == $class[Zombie Master] && !in_hardcore() && !get_property("kingLiberated").to_boolean();
+}
+boolean dz_manual_pistol() {
+    if (!get_property("_manualPistolDonation").to_boolean() || my_id().to_int() <= 0) return false;
+    string scope = get_property("_donZ_manualPistolScope");
+    // A raw gCLI "set" has no companion key until the first script read.
+    if (scope == "" && dz_can_declare_pistol()) {
+        scope = dz_pistol_scope();
+        set_property("_donZ_manualPistolScope",scope);
+    }
+    if (scope != dz_pistol_scope()) {
+        dz_clear_manual_pistol();
+        return false;
+    }
+    return true;
+}
+string dz_effective_pistol(string saved, boolean manual) {
+    if (manual && saved != "unlocked") return "donated";
+    return saved;
+}
+string dz_state() {
+    return dz_effective_pistol(dz_saved_pistol(),dz_manual_pistol());
+}
+string dz_pistol_note() {
+    return dz_state() != dz_saved_pistol() ? " | manual declaration until rollover or ascension" : "";
 }
 boolean dz_done(string s) {
     return s == "donated" || s == "unlocked" || s == "waived";
@@ -28,8 +65,11 @@ boolean dz_have_list() {
     return dz_armed() || item_amount($item[photo booth supply list]) > 0;
 }
 string dz_trim(string value) { return replace_all(create_matcher("^ +| +$",value),""); }
-// Local to the pre-adventure hook, only after the list is physically equipped.
-boolean dz_list_locked = false;
+// Local to the pre-adventure hook, only after verifying the actual off-hand.
+item dz_locked_offhand = $item[none];
+boolean dz_list_conflict(slot target, item candidate) {
+    return target == $slot[off-hand] || (target == $slot[weapon] && weapon_hands(candidate) > 1);
+}
 string dz_list_goals(string req, boolean locked) {
     if (!locked) return req;
     // finalizeMaximize can append a tentative off-hand after autoForceEquip.
@@ -41,7 +81,7 @@ string dz_list_goals(string req, boolean locked) {
         matcher force = create_matcher("(?i)^\\+?equip\\s+(.+)$",term);
         if (find(force)) {
             item it = to_item(group(force,1));
-            if (it.to_slot() == $slot[off-hand] || weapon_hands(it) > 1) continue;
+            if (dz_list_conflict(it.to_slot(),it)) continue;
         }
         keep += term + ",";
     }
@@ -98,10 +138,12 @@ void dz_guard() {
 }
 void dz_check_gear(location where) {
     dz_guard();
+    if (dz_locked_offhand == $item[unstable fulminate] && equipped_item($slot[off-hand]) != dz_locked_offhand)
+        abort("[Don Zombie] The unstable fulminate came off before the Boiler Room. Check gear before resuming.");
     if (!dz_window(my_level(),where.wanderers,dz_state()) || dz_armed()) return;
     // Repair a late swap once, only when this hook already secured the list.
     // Never undo an incompatible quest loadout or proceed on an equip result alone.
-    if (dz_list_locked && where != $location[The Haunted Boiler Room] &&
+    if (dz_locked_offhand == $item[photo booth supply list] && where != $location[The Haunted Boiler Room] &&
         weapon_hands(equipped_item($slot[weapon])) <= 1 && item_amount($item[photo booth supply list]) > 0) {
         print("[Don Zombie] Restoring the supply list after a late gear change at " + where + ".", "blue");
         if (equip($slot[off-hand],$item[photo booth supply list]) && dz_armed()) return;

@@ -941,12 +941,22 @@ boolean auto_pre_adventure()
 	auto_ghost_prep(place);
     if (place == $location[The Haunted Billiards Room] && dz_cod_in_run() && auto_isInEternityCodpiece($item[giant pearl]))
         addToMaximize("250pool skill");
+    boolean heating = place == $location[The Haunted Boiler Room] && equipped_item($slot[off-hand]) == $item[unstable fulminate];
     if (dz_window(my_level(),place.wanderers,dz_state())) {
-        if (equipped_item($slot[off-hand]) == $item[unstable fulminate] && place == $location[The Haunted Boiler Room])
-            abort("[Don Zombie] Boiler gear conflicts with the list. Resolve the deputy in other wandering zones first.");
+        if (heating)
+            abort("[Don Zombie] Boiler gear conflicts with the supply list. If you already donated this run, use don_zombie pistol donated. Otherwise resolve the deputy in another wandering zone.");
         if (!autoForceEquip($slot[off-hand],$item[photo booth supply list]) || !dz_armed())
             abort("[Don Zombie] Could not lock the supply list. No next adventure.");
-        dz_list_locked = true;
+        dz_locked_offhand = $item[photo booth supply list];
+    } else if (heating) dz_locked_offhand = $item[unstable fulminate];
+    if (dz_locked_offhand != $item[none]) {
+        // Stock auto_post_adv rebuilds +equip terms from the per-adventure
+        // queue in a separate interpreter. Retire only the conflicting requests.
+        foreach hand in $slots[off-hand,weapon] {
+            string pref = getMaximizeSlotPref(hand);
+            if (get_property(pref) != "" && dz_list_conflict(hand,getTentativeMaximizeEquip(hand)))
+                set_property(pref,"");
+        }
     }
 	equipMaximizedGear();
 	auto_handleRetrocape(); // has to be done after equipMaximizedGear otherwise the maximizer reconfigures it
@@ -1124,7 +1134,7 @@ void main()
 	}
 	finally
 	{
-		dz_list_locked = false;
+		dz_locked_offhand = $item[none];
 		if (!ret)
 		{
 			auto_log_error("Error running auto_pre_adv.ash, setting auto_interrupt=true");

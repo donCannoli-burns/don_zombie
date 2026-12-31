@@ -24,6 +24,12 @@ void dz_tests() {
     dz_expect(dz_hunter_level(1213) == 0 && dz_hunter_level(1219) == 7 && dz_hunter_level(1220) == 8 && dz_hunter_level(1221) == 9,"hunter IDs");
     dz_expect(!dz_window(7,true,"waiting") && dz_window(8,true,"waiting") && dz_window(11,true,"waiting"),"level window");
     dz_expect(!dz_window(10,false,"waiting") && !dz_window(8,true,"donated") && !dz_window(9,true,"unlocked"),"release off-hand");
+    dz_expect(dz_effective_pistol("waiting",true) == "donated","manual donation on a mid-run start");
+    dz_expect(dz_effective_pistol("unverified",true) == "donated" && dz_effective_pistol("unverified",false) == "unverified","manual review is temporary");
+    dz_expect(dz_effective_pistol("donated",false) == "donated" && dz_effective_pistol("unlocked",true) == "unlocked","keep confirmed results");
+    dz_expect(dz_effective_pistol("waived",false) == "waived","restore waiver when manual declaration ends");
+    dz_expect(!dz_window(13,$location[The Haunted Boiler Room].wanderers,dz_effective_pistol("waiting",true)),"manual donation releases the Boiler Room off-hand");
+    dz_expect(dz_window(13,$location[The Haunted Boiler Room].wanderers,dz_effective_pistol("waiting",false)),"unresolved Boiler Room still protects the list");
     string bowling = "5item,+200bonus familiar scrapbook,-off-hand, 1hand,+equip industrial fire extinguisher,+equip McHugeLarge left pole,+equip LED candle";
     string protectedGoal = dz_list_goals(bowling,true);
     dz_expect(dz_window(13,$location[The Hidden Bowling Alley].wanderers,"waiting") && !dz_window(13,true,"waived"),"bowling protection and waiver");
@@ -34,6 +40,9 @@ void dz_tests() {
     dz_expect(dz_list_goals("HP 933min 933max, MP 142min 142max,-hat,",true) == "HP 933min 933max,MP 142min 142max,-hat,-off-hand,1hand","preserve hands when protecting HP and MP");
     dz_expect(dz_list_goals("+equip Apriling band quad tom,+equip candy cane sword cane",true) == "+equip candy cane sword cane,-off-hand,1hand","drop a two-hander and preserve the cane");
     dz_expect(dz_list_goals("equip Roman Candelabra,-equip familiar scrapbook,+1bonus The Eternity Codpiece",true) == "-equip familiar scrapbook,+1bonus The Eternity Codpiece,-off-hand,1hand","keep exclusions and Codpiece bonus");
+    dz_expect(dz_list_conflict($slot[off-hand],$item[McHugeLarge left pole]),"post-combat cannot request the pole again");
+    dz_expect(dz_list_conflict($slot[weapon],$item[Apriling band quad tom]) && !dz_list_conflict($slot[weapon],$item[industrial fire extinguisher]),"protect the list without clearing compatible weapons");
+    dz_expect(!dz_list_conflict($slot[acc1],$item[spring shoes]) && !dz_list_conflict($slot[familiar],$item[LED candle]),"preserve other post-combat requests");
     dz_expect($location[Noob Cave].wanderers && !$location[The Dire Warren].wanderers,"zone flags");
     dz_expect($skill[Check for photo booth supplies].to_int() == 7533 && $item[photo booth supply list].to_int() == 11671,"Mafia IDs");
     string [int] choices;
@@ -204,5 +213,5 @@ void dz_tests() {
     dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
     dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
     dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
-    print("[Don Zombie] PASS. All 131 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 140 offline checks passed.", "green");
 }

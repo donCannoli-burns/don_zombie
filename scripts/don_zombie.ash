@@ -2325,6 +2325,12 @@ void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "pistol") {
+        string action = count(args) == 2 ? to_lower_case(args[1]) : "";
+        if (count(args) == 1 || action == "donated" || action == "off") dz_pistol_config(action);
+        else dz_help();
+        return;
+    }
     if (cmd == "sim" && count(args) == 1) { dz_prep("items",true); return; }
     if (cmd == "prep") {
         if (count(args)==2 && to_lower_case(args[1])=="raid") { dz_boss_prep(); return; }
@@ -2393,7 +2399,7 @@ void main(string... raw) {
             safe_preference_reset_wrapper(3);
         } finally {
             set_property("donZ_goal",old_goal);
-            print("[Don Zombie] Pistol " + dz_state() + " | day " + my_daycount() + " | turns " + my_turncount() + " | pulls left " + pulls_remaining(), "blue");
+            print("[Don Zombie] Pistol " + dz_state() + " | day " + my_daycount() + " | turns " + my_turncount() + " | pulls left " + pulls_remaining() + dz_pistol_note(), "blue");
         }
         return;
     default: dz_help(); return;
