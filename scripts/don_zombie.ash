@@ -24,6 +24,7 @@ import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
+import <donz/dz_progress.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>
 import <donz/dz_combat.ash>		//this file contains its own header. so it needs to be imported early
@@ -564,7 +565,7 @@ boolean LX_burnDelay()
 	}
 	if (sausageGoblinAvailable)
 	{
-		auto_log_warning("Had overdue sausage but couldn't find a zone to burn delay", "red");
+		auto_log_debug("Skipping the optional Kramco Sausage Goblin fight. No quest zone needs delay.");
 	}
 	if (voidMonsterAvailable)
 	{
@@ -1882,6 +1883,7 @@ boolean process_tasks()
 		{
 			if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;
             if (task_function == "L12_islandWar") dz_checked_war = true;
+            if (task_function == "L11_shenStartQuest") dz_check_diary();
             boolean result = call boolean task_function();
 			if (result)
 			{
@@ -2136,8 +2138,7 @@ boolean doTasks()
 	if (process_tasks()) return true;
 
 	meatReserveMessage();
-	auto_log_info("I should not get here more than once because I pretty much just finished all my in-run stuff. Beep", "blue");
-	return false;
+	return dz_no_task();
 }
 
 void auto_begin()
@@ -2279,7 +2280,7 @@ void auto_begin()
 		consumeStuff();
 	}
 
-	if(doBedtime())
+	if(!dz_stalled && doBedtime())
 	{
 		auto_log_info("Done for today (" + my_daycount() + "), beep boop");
 	}

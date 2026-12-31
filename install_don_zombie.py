@@ -968,6 +968,116 @@ void dz_prep(string profile, boolean preview) {
     print("No ascension started. Ascend manually when ready, then run don_zombie status.");
 }
 """,
+'dz_progress.ash': r"""// The main quest stays at step2 from the diary through the Council hand-in.
+// Use the individual branches and the non-Ed quest items for diagnostics.
+string dz_open_council() {
+    string open = "";
+    foreach q in $strings[L02Larva,L03Rat,L04Bat,L05Goblin,L06Friar,L07Cyrptic,L08Trapper,L09Topping,L10Garbage,L11MacGuffin,L12War] {
+        string stage = get_property("quest" + q);
+        if (stage != "finished") open += (open == "" ? "" : ", ") + q + " " + stage;
+    }
+    return open;
+}
+string dz_branches() {
+    string branches = "";
+    foreach q in $strings[Black,Shen,Ron,Palindome,Manor,Worship,Desert,Pyramid] {
+        branches += (branches == "" ? "" : " | ") + q + " " + get_property("questL11" + q);
+        if (q == "Desert") branches += " " + get_property("desertExploration").to_int() + "%";
+    }
+    return branches;
+}
+string dz_staff_stock() {
+    string stock = "";
+    foreach id in $ints[2180,2268,2286,2323,2324,2325,2334] {
+        item part = to_item(id);
+        stock += (stock == "" ? "" : " | ") + part + " " + item_amount(part);
+        if (equipped_amount(part) > 0) stock += " (equipped)";
+    }
+    return stock;
+}
+// Autoscend only reads the diary at step1. When a run is resumed at step2,
+// stale Copperhead flags can rule out both the Talisman and the Palindome.
+boolean dz_diary_stage(string mac, string pal, string pyramid, string shen, string ron) {
+    return mac == "step2" && (pal == "started" || pal == "unstarted") && pyramid == "unstarted" &&
+        (shen == "unstarted" || ron == "unstarted");
+}
+boolean dz_diary_gap() {
+    if (!dz_diary_stage(get_property("questL11MacGuffin"), get_property("questL11Palindome"),
+        get_property("questL11Pyramid"), get_property("questL11Shen"), get_property("questL11Ron"))) return false;
+    // The assembled Talisman or any later Staff of Fats form supersedes these flags.
+    foreach id in $ints[486,2268,2324,2325,2334] {
+        item it = to_item(id);
+        if (item_amount(it) + equipped_amount(it,true) + closet_amount(it) > 0) return false;
+    }
+    return true;
+}
+boolean dz_charm_conflict(string shen, string ron, boolean charm, boolean rampant) {
+    return (charm && shen != "finished") || (rampant && ron != "finished");
+}
+boolean dz_diary_checked = false;
+void dz_check_diary() {
+    if (dz_diary_checked || !dz_diary_gap() || !auto_unreservedAdvRemaining() ||
+        get_property("_auto_doneToday").to_boolean() || my_inebriety() > inebriety_limit() || almostRollover()) return;
+    dz_guard();
+    dz_idle();
+    dz_diary_checked = true;
+    // Recover any later steps from the quest log before asking Mafia to parse
+    // the reusable diary. Never write quest preferences or count a read as a turn.
+    print("[Don Zombie] Checking missing Copperhead quests against the quest log.", "blue");
+    if (!cli_execute("refresh quests") || !dz_diary_gap()) return;
+    dz_guard();
+    dz_idle();
+    if (dz_charm_conflict(get_property("questL11Shen"), get_property("questL11Ron"),
+        item_amount($item[7178]) + closet_amount($item[7178]) > 0,
+        item_amount($item[7186]) + closet_amount($item[7186]) > 0)) {
+        print("[Don Zombie] A Copperhead Charm disagrees with the quest log. Check the Talisman before repeating either branch.", "red");
+        return;
+    }
+    if (item_amount($item[2044]) < 1) {
+        print("[Don Zombie] Missing your father's MacGuffin diary in inventory.", "red");
+        return;
+    }
+    use(1,$item[2044]);
+    print("[Don Zombie] Reread MacGuffin diary | Shen " + get_property("questL11Shen") +
+        " | Ron " + get_property("questL11Ron"), dz_diary_gap() ? "red" : "blue");
+}
+
+void dz_quest_status() {
+    if (my_path() != $path[Zombie Slayer]) return;
+    string open = dz_open_council();
+    print("[Don Zombie] Council through L12 | " + (open == "" ? "complete" : open) +
+        " | Tower " + get_property("questL13Final") + " | auto_stayInRun " + get_property("auto_stayInRun").to_boolean());
+    if (get_property("questL11MacGuffin") != "step2") return;
+    print("[Don Zombie] MacGuffin | " + dz_branches());
+    print("[Don Zombie] Quest items | " + dz_staff_stock());
+    if (get_property("questL11Palindome") != "finished") {
+        print("[Don Zombie] Diary " + item_amount($item[2044]) + " | Shen charm " + item_amount($item[7178]) +
+            " | Ron charm " + item_amount($item[7186]) + " | Talisman " +
+            (item_amount($item[486]) + equipped_amount($item[486],true)) + " | in closet " + closet_amount($item[486]));
+        if (dz_diary_gap()) print(dz_diary_checked ?
+            "[Don Zombie] Copperhead progress still missing. Check the diary and quest log in relay before resuming." :
+            "[Don Zombie] Missing Copperhead progress. Run will check the quest log and reread the diary if needed.", "blue");
+    }
+    if (get_property("questL11Pyramid") == "step3")
+        print("[Don Zombie] Pyramid position " + get_property("pyramidPosition") +
+            " | bomb used " + get_property("pyramidBombUsed"));
+}
+
+// Keep the normal bedtime exits for reserved turns, rollover and a completed day.
+// A declined task list with playable turns should never trigger mail processing.
+boolean dz_stalled = false;
+boolean dz_no_task() {
+    if (!auto_unreservedAdvRemaining() || get_property("_auto_doneToday").to_boolean() ||
+        my_inebriety() > inebriety_limit() || almostRollover()) return false;
+    dz_guard();
+    dz_idle();
+    dz_stalled = true;
+    print("[Don Zombie] No eligible task with " + my_adventures() + " adventures left. Skipping bedtime and mail cleanup.", "red");
+    dz_quest_status();
+    dz_war_status();
+    return false;
+}
+""",
 'dz_rift.ash': r"""// Leave the phone, choices and lodestone to the player. Only the separate
 // "rift free" command can request a Rift, through an already selected entrance.
 boolean dz_is_rift(location loc) {
@@ -1338,7 +1448,18 @@ void dz_tests() {
     dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
     dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
     dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
-    print("[Don Zombie] PASS. All 147 offline checks passed.", "green");
+    dz_expect(dz_diary_stage("step2","started","unstarted","unstarted","unstarted"),"resume with both Copperheads missing");
+    dz_expect(dz_diary_stage("step2","unstarted","unstarted","finished","unstarted"),"only Ron missing");
+    dz_expect(dz_diary_stage("step2","started","unstarted","unstarted","step2"),"only Shen missing");
+    dz_expect(!dz_diary_stage("step1","unstarted","unstarted","unstarted","unstarted"),"leave first diary read to normal routing");
+    dz_expect(!dz_diary_stage("step2","started","unstarted","step1","started"),"both Copperhead quests active");
+    dz_expect(!dz_diary_stage("step2","step1","unstarted","unstarted","unstarted"),"already arranged photos");
+    dz_expect(!dz_diary_stage("step2","started","started","unstarted","unstarted"),"already in pyramid");
+    dz_expect(!dz_diary_stage("finished","started","unstarted","unstarted","unstarted"),"Council hand-in complete");
+    dz_expect(dz_charm_conflict("unstarted","started",true,false),"do not restart Shen with his charm");
+    dz_expect(dz_charm_conflict("finished","unstarted",false,true),"do not restart Ron with his charm");
+    dz_expect(!dz_charm_conflict("finished","unstarted",true,false),"Shen charm and completed quest agree");
+    print("[Don Zombie] PASS. All 158 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1469,10 +1590,12 @@ boolean dz_has_pull(item it) {
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
 void dz_war_status();
+void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.6  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.7  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_quest_status();
     dz_war_status();
     dz_rift_status();
     dz_cod_status();
@@ -1930,6 +2053,7 @@ import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
+import <donz/dz_progress.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>''')
     def replace_module(path,name,body):
@@ -2094,10 +2218,15 @@ boolean candyBlock() { return dz_candy_block(); }
     main=once(main,'foreach i,task_function,condition_function in task_order[task_path]',
         'boolean dz_checked_war = false;\n\tstring [int,string] tasks = dz_train_tasks(task_order[task_path],dz_train_phase());\n\tforeach i,task_function,condition_function in tasks')
     main=once(main,'boolean result = call boolean task_function();',
-        'if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;\n            if (task_function == "L12_islandWar") dz_checked_war = true;\n            boolean result = call boolean task_function();')
+        'if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;\n            if (task_function == "L12_islandWar") dz_checked_war = true;\n            if (task_function == "L11_shenStartQuest") dz_check_diary();\n            boolean result = call boolean task_function();')
     # Only recover if every normal task declined. Keep upstream task data intact.
     at='return false;\n}\n\nboolean doTasks()'
     main=once(main,at,at.replace('return false;', 'return dz_checked_war && dz_war_recover();'))
+    main=once(main,'''auto_log_warning("Had overdue sausage but couldn't find a zone to burn delay", "red");''',
+        'auto_log_debug("Skipping the optional Kramco Sausage Goblin fight. No quest zone needs delay.");')
+    main=once(main,'auto_log_info("I should not get here more than once because I pretty much just finished all my in-run stuff. Beep", "blue");\n\treturn false;',
+        'return dz_no_task();')
+    main=once(main,'if(doBedtime())','if(!dz_stalled && doBedtime())')
     main=once(main,'auto_getClanPhotoBoothDefaultItems();','// Our picks were made before day initialization.')
     main=once(main,'auto_getClanPhotoBoothEffect("space",3);','// Leave other clans alone.')
     main=once(main,'while(zataraClanmate());','// Skip the optional clan-hopping fortune consult.')

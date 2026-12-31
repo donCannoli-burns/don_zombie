@@ -222,5 +222,16 @@ void dz_tests() {
     dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
     dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
     dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
-    print("[Don Zombie] PASS. All 147 offline checks passed.", "green");
+    dz_expect(dz_diary_stage("step2","started","unstarted","unstarted","unstarted"),"resume with both Copperheads missing");
+    dz_expect(dz_diary_stage("step2","unstarted","unstarted","finished","unstarted"),"only Ron missing");
+    dz_expect(dz_diary_stage("step2","started","unstarted","unstarted","step2"),"only Shen missing");
+    dz_expect(!dz_diary_stage("step1","unstarted","unstarted","unstarted","unstarted"),"leave first diary read to normal routing");
+    dz_expect(!dz_diary_stage("step2","started","unstarted","step1","started"),"both Copperhead quests active");
+    dz_expect(!dz_diary_stage("step2","step1","unstarted","unstarted","unstarted"),"already arranged photos");
+    dz_expect(!dz_diary_stage("step2","started","started","unstarted","unstarted"),"already in pyramid");
+    dz_expect(!dz_diary_stage("finished","started","unstarted","unstarted","unstarted"),"Council hand-in complete");
+    dz_expect(dz_charm_conflict("unstarted","started",true,false),"do not restart Shen with his charm");
+    dz_expect(dz_charm_conflict("finished","unstarted",false,true),"do not restart Ron with his charm");
+    dz_expect(!dz_charm_conflict("finished","unstarted",true,false),"Shen charm and completed quest agree");
+    print("[Don Zombie] PASS. All 158 offline checks passed.", "green");
 }
