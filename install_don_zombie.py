@@ -35,7 +35,7 @@ SRC = {
         return kill;
     }
 """,
-'dz_core.ash': r"""// Don Zombie 1.0 | Shared state. No adventure or network actions at import.
+'dz_core.ash': r"""// Don Zombie | Shared state. No adventure or network actions at import.
 string dz_run_key() {
     return my_id() + "/" + my_ascensions();
 }
@@ -171,10 +171,70 @@ void dz_finish(string goal) {
     print("[Don Zombie] King freed. Aftercore class = " + goal + ". Stopping here.", "green");
 }
 """,
+'dz_diner.ash': r"""// Parse only the first reward belonging to the Diner. A monster can drop
+// its own brain later on the same page, even if the train gave toast.
+record dz_diner_reward {
+    string kind;
+    int qty;
+};
+dz_diner_reward dz_parse_diner(string page) {
+    dz_diner_reward reward;
+    string t = dz_plain(page);
+    int stop = index_of(t,"train moves ahead to the trackside diner");
+    if (stop < 0) return reward;
+    string segment = substring(t,stop,min(length(t),stop+500));
+    int message = index_of(segment,"diner is serving more of that food you just found");
+    int first = index_of(segment,"you acquire");
+    if (message < 0 || first < message || first - message > 270 || contains_text(substring(segment,0,first),"somebody dropped some food")) return reward;
+    matcher drop = create_matcher("^you acquire(?: an item| the following items?)?[: ]+ *(?:(2) +)?(crappy|decent|good|boss|hunter) brains?\\b(?: *\\((2)\\))?",substring(segment,first));
+    if (!find(drop)) return reward;
+    reward.kind = group(drop,2);
+    reward.qty = (group(drop,1) == "2" || group(drop,3) == "2") ? 2 : 1;
+    return reward;
+}
+int dz_diner_amount(string page) {
+    return dz_parse_diner(page).qty;
+}
+int dz_diner_total() {
+    if (get_property("donZ_dinerRun") != dz_run_key()) return 0;
+    int total = 0;
+    foreach kind in $strings[crappy,decent,good,boss,hunter]
+        total += get_property("donZ_diner_" + kind).to_int();
+    return total;
+}
+string dz_diner_summary() {
+    if (dz_diner_total() == 0) return "";
+    string counts = "";
+    foreach kind in $strings[crappy,decent,good,boss,hunter] {
+        int qty = get_property("donZ_diner_" + kind).to_int();
+        if (qty > 0) counts += (counts == "" ? "" : ", ") + kind + " " + qty;
+    }
+    return " (" + counts + ")";
+}
+void dz_diner_observe(string page) {
+    // A station can pay out before the fight ends.
+    if (!contains_text(page,"Trackside Diner")) return;
+    dz_diner_reward reward = dz_parse_diner(page);
+    if (reward.qty == 0) return;
+    int position = get_property("trainsetPosition").to_int();
+    if (get_property("donZ_dinerRun") != dz_run_key()) {
+        foreach kind in $strings[crappy,decent,good,boss,hunter] set_property("donZ_diner_" + kind,0);
+        set_property("donZ_dinerRun",dz_run_key());
+    } else if (position <= get_property("donZ_dinerPosition").to_int()) return;
+    string key = "donZ_diner_" + reward.kind;
+    set_property("donZ_dinerPosition",position);
+    set_property(key,get_property(key).to_int()+reward.qty);
+    print("[Don Zombie] Diner +" + reward.qty + " " + reward.kind + (reward.qty == 1 ? " brain" : " brains") + " | confirmed this run " + dz_diner_total(), "green");
+}
+""",
 'dz_main.inc': r"""void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "train" && count(args) <= 2) {
+        dz_train_config(count(args) == 2 ? to_lower_case(args[1]) : "");
+        return;
+    }
     if (cmd == "ml" && count(args) <= 2) {
         dz_bath_config(count(args) == 2 ? to_lower_case(args[1]) : "");
         return;
@@ -445,7 +505,29 @@ void dz_tests() {
     dz_expect(dz_bath_reason(9,3,5,500,0,0,100,false) == "wait for level 10", "no expensive cast early");
     dz_expect(dz_bath_reason(10,4,5,231,0,0,100,false) == "", "optional fifth cast");
     dz_expect(dz_bath_confirmed(0,1,30) && !dz_bath_confirmed(0,0,30) && !dz_bath_confirmed(0,1,0), "BCZ receipt");
-    print("[Don Zombie] PASS. All 37 offline checks passed.", "green");
+    string doubled = dz_train_layout(true,true,true,true,8);
+    dz_expect(dz_train_valid(doubled) && contains_text(doubled,"coal_hopper,trackside_diner"),"double the diner");
+    dz_expect(contains_text(doubled,"ore_hopper,water_bridge") && contains_text(doubled,"logging_mill"),"quest stations");
+    dz_expect(dz_train_id("coal_hopper") == 8 && dz_train_id("trackside_diner") == 19,"train piece IDs");
+    dz_expect(!dz_train_valid(replace_string(doubled,"ore_hopper","meat_mine")) && !dz_train_valid("unknown"),"reject malformed layouts");
+    dz_expect(dz_train_wait(0,-40)==0 && dz_train_wait(3,3)==40 && dz_train_wait(42,3)==1 && dz_train_wait(43,3)==0,"configuration cooldown");
+    dz_expect(dz_diner_distance(doubled,0)==4 && dz_diner_distance(doubled,3)==1 && dz_diner_distance(doubled,4)==8,"Diner countdown");
+    dz_expect(dz_diner_distance(doubled,11)==1 && dz_diner_distance("",0)==0,"wrapped countdown");
+    dz_expect(dz_double_food("auto",4,3) && !dz_double_food("auto",4,4) && !dz_double_food("auto",0,0), "high quality food deficit");
+    dz_expect(dz_double_food("brains",0,0) && !dz_double_food("off",3,0),"forced layout");
+    dz_expect(contains_text(dz_train_layout(false,true,true,true,10),"coal_hopper,brawn_silo"),"early leveling");
+    dz_expect(contains_text(dz_train_layout(false,true,true,true,11),"coal_hopper,logging_mill"),"bridge boost");
+    dz_expect(contains_text(dz_train_layout(true,false,false,false,12),"groin_silo,tower_sewage"),"no ore or ML");
+    string diner = "Your toy train moves ahead to the <b>Trackside Diner</b>. What a coincidence, the diner is serving more of that food you just found! ";
+    dz_expect(dz_diner_amount(diner+"You acquire an item: <b>good brain</b>")==1,"single brain");
+    dz_expect(dz_diner_amount(diner+"You acquire <b>2 hunter brains</b>")==2,"two brains");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: boss brain (2)")==2,"stacked brain");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: toast. You acquire an item: hunter brain")==0,"ordinary drop excluded");
+    dz_expect(dz_diner_amount("Your toy train moves ahead to the Trackside Diner. Somebody dropped some food by the tracks. You acquire an item: good brain")==0,"fallback excluded");
+    dz_expect(dz_diner_amount("You acquire an item: good brain")==0,"missing Diner excluded");
+    dz_expect(dz_parse_diner(diner+"You acquire an item: <b>decent brain</b>").kind=="decent","Diner quality");
+    dz_expect(dz_parse_diner(diner+"You acquire <b>2 crappy brains</b> You acquire an item: boss brain").kind=="crappy","first Diner reward only");
+    print("[Don Zombie] PASS. All 57 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -549,10 +631,11 @@ boolean dz_has_pull(item it) {
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
 void dz_status() {
-    print("Don Zombie 1.1  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.2  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_bath_status();
+    dz_train_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
     if (dz_current()) {
         print("Pinned clan #" + get_property("donZ_clan") + " | pistol " + dz_state() + " | last change at turn " + get_property("donZ_turn"));
@@ -574,14 +657,158 @@ void dz_help() {
     print("don_zombie prep  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
     print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
+    print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
     print("don_zombie test  -  offline tests only");
 }
 """,
+'dz_train.ash': r"""// Use the actual train counter, including free fights. trainsetPosition % 8 is the next slot.
+string dz_train_mode() {
+    string mode = get_property("donZ_trainMode");
+    if (mode == "") return "auto";
+    if ($strings[auto,brains,stock,off] contains mode) return mode;
+    return "off";
+}
+int dz_train_wait(int pos, int last) {
+    return min(40,max(0,40 - (pos-last)));
+}
+int dz_diner_distance(string layout, int pos) {
+    string [int] pieces = split_string(layout,",");
+    if (pos < 0 || count(pieces) != 8) return 0;
+    for i from 0 to 7
+        if (pieces[(pos+i)%8] == "trackside_diner") return i+1;
+    return 0;
+}
+boolean dz_double_food(string mode, int room, int premium) {
+    return mode == "brains" || (mode == "auto" && room > premium);
+}
+string dz_train_layout(boolean food, boolean timber, boolean ore, boolean ml, int level) {
+    // A few fights before the first Diner allow time to get a food drop.
+    string first = "brawn_silo,viewing_platform,coal_hopper,trackside_diner,logging_mill";
+    if (!food) {
+        if (level >= 11 && timber)
+            first = "coal_hopper,logging_mill,brawn_silo,trackside_diner,viewing_platform";
+        else first = "coal_hopper,brawn_silo,viewing_platform,trackside_diner,logging_mill";
+    }
+    return first + ",meat_mine," + (ore ? "ore_hopper" : "groin_silo") + "," + (ml ? "water_bridge" : "tower_sewage");
+}
+int dz_train_id(string piece) {
+    switch (piece) {
+        case "meat_mine": return 1;
+        case "viewing_platform": return 3;
+        case "logging_mill": return 6;
+        case "coal_hopper": return 8;
+        case "tower_sewage": return 9;
+        case "water_bridge": return 13;
+        case "groin_silo": return 14;
+        case "brawn_silo": return 17;
+        case "trackside_diner": return 19;
+        case "ore_hopper": return 20;
+    }
+    return -1;
+}
+boolean dz_train_valid(string layout) {
+    string [int] pieces = split_string(layout,",");
+    boolean [int] seen;
+    if (count(pieces) != 8) return false;
+    foreach i,station in pieces {
+        int id = dz_train_id(station);
+        if (id < 1 || seen[id]) return false;
+        seen[id] = true;
+    }
+    return true;
+}
+boolean dz_train_allow_ml() {
+    if (get_property("auto_MLSafetyLimit") == "") return true;
+    int limit = dz_bath_ceiling();
+    int current = monster_level_adjustment();
+    if (have_effect($effect[Troubled Waters]) > 0) current -= min(25,10+my_level());
+    return limit > 0 && current + min(25,10+my_level()) <= limit;
+}
+string dz_train_plan() {
+    int room = max(0,fullness_limit() - my_fullness());
+    int premium = item_amount($item[hunter brain]) + item_amount($item[boss brain]);
+    boolean food = dz_double_food(dz_train_mode(),room,premium);
+    boolean timber = min(fastenerCount(),lumberCount()) < bridgeGoal();
+    return dz_train_layout(food,timber,needOre(),dz_train_allow_ml(),my_level());
+}
+// Do not let Autoscend's automatic post-bridge workshed swap discard a
+// managed train. Honor an explicit request for another workshed.
+boolean dz_train_hold_shed() {
+    string mode = dz_train_mode();
+    if (mode == "stock") return false;
+    item want = LX_getDesiredWorkshed();
+    if (want != $item[none] && want != $item[model train set]) return false;
+    item present = get_workshed();
+    return present == $item[model train set] || (mode == "off" && present == $item[none]);
+}
+void dz_train_route() {
+    string mode = dz_train_mode();
+    if (mode == "stock") { auto_checkTrainSet(); return; }
+    if (mode == "off" || get_workshed() != $item[model train set] || !auto_is_valid($item[model train set])) return;
+    if (LX_getDesiredWorkshed() != $item[none] && LX_getDesiredWorkshed() != $item[model train set]) return;
+    if (my_level() >= 8 && internalQuestStatus("questL08Trapper") == 0) L8_trapperTalk();
+    int pos = get_property("trainsetPosition").to_int();
+    if (dz_train_wait(pos,get_property("lastTrainsetConfiguration").to_int()) > 0) return;
+    string desired = dz_train_plan();
+    if (desired == get_property("trainsetConfiguration")) return;
+    if (!dz_train_valid(desired)) abort("[Don Zombie] Invalid train plan. No track changes.");
+    dz_guard();
+    if (current_round() != 0 || handling_choice() || in_multi_fight() || choice_follows_fight() || fight_follows_choice()) return;
+    string key = dz_run_key() + "/" + pos;
+    if (get_property("donZ_trainTried") == key) return;
+    set_property("donZ_trainTried",key);
+    string page = visit_url("campground.php?action=workshed");
+    if (!handling_choice() || last_choice() != 1485) {
+        if (handling_choice()) abort("[Don Zombie] Unexpected workshed choice. Review in relay.");
+        print("[Don Zombie] Train controls not found. Keeping the existing layout.", "red");
+        return;
+    }
+    // Mafia resyncs position, lockout and slots when visiting the workshed.
+    if (!contains_text(page,"Save Train Set Configuration") ||
+        dz_train_wait(get_property("trainsetPosition").to_int(),get_property("lastTrainsetConfiguration").to_int()) > 0 ||
+        desired == get_property("trainsetConfiguration")) {
+        visit_url("main.php");
+        return;
+    }
+    string [int] pieces = split_string(desired,",");
+    auto_modifyTrainSet(dz_train_id(pieces[0]),dz_train_id(pieces[1]),dz_train_id(pieces[2]),dz_train_id(pieces[3]),
+        dz_train_id(pieces[4]),dz_train_id(pieces[5]),dz_train_id(pieces[6]),dz_train_id(pieces[7]));
+    if (handling_choice() || get_property("trainsetConfiguration") != desired)
+        abort("[Don Zombie] Could not verify the train layout. Check the workshed and don_zombie train before resuming.");
+    print("[Don Zombie] Train layout confirmed | " + desired,"green");
+}
+void dz_train_status() {
+    string mode = dz_train_mode();
+    print("Train mode " + mode + " | confirmed Diner brain copies this run " + dz_diner_total() + dz_diner_summary());
+    if (my_id().to_int() <= 0 || get_workshed() != $item[model train set]) {
+        print("No active model train set detected.");
+        return;
+    }
+    int pos = get_property("trainsetPosition").to_int();
+    string layout = get_property("trainsetConfiguration");
+    int distance = dz_diner_distance(layout,pos);
+    print("Track " + (layout == "" ? "unknown" : layout));
+    print("Diner " + (distance == 0 ? "not configured" : "in " + distance + " train advances") +
+        " | reconfigure in " + dz_train_wait(pos,get_property("lastTrainsetConfiguration").to_int()) + " advances");
+    if (my_path() == $path[Zombie Slayer] && !in_hardcore() && (mode == "auto" || mode == "brains"))
+        print("Preferred layout when available | " + dz_train_plan());
+}
+void dz_train_config(string value) {
+    if (value != "") {
+        if (!($strings[auto,brains,stock,off] contains value)) { print("Use don_zombie train [auto|brains|stock|off]. Settings unchanged.","red"); return; }
+        if (my_id().to_int() <= 0) { print("Log in to set the train mode.","red"); return; }
+        set_property("donZ_trainMode",value);
+    }
+    dz_train_status();
+}
+""",
 'dz_watch.ash': r"""// Local fight observer, installed only for the duration of this run.
 import <donz/dz_core.ash>
+import <donz/dz_diner.ash>
 void main(string event, string meta, string page) {
     if (event != "COMBAT_ROUND" || !dz_current() || my_path() != $path[Zombie Slayer]) return;
+    dz_diner_observe(page);
     int id = last_monster().id;
     if (contains_text(meta, "Deputy Nick Soames")) id = 1220;
     int lvl = dz_hunter_level(id);
@@ -603,12 +830,12 @@ void main(string event, string meta, string page) {
 }
 """,
 }
-HEADER = """// Don Zombie 1.1 | generated companion for loathers/autoscend
+HEADER = """// Don Zombie 1.2 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
 """
 
 def once(body, old, new):
@@ -634,6 +861,8 @@ def build(s):
     main=once(main,'import <autoscend/autoscend_header.ash>', '''import <autoscend/autoscend_header.ash>
 import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
+import <donz/dz_diner.ash>
+import <donz/dz_train.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_tests.ash>''')
     def replace_module(path,name,body):
@@ -672,6 +901,9 @@ import <donz/dz_tests.ash>''')
     path=span(read(p),'\tbuffer page = visit_url("campground.php?action=grave");','\n}',SRC['dz_skills.inc'])
     if path.count('return my_hp() >= target;') == 2:
         path=path.replace('return my_hp() >= target;','return my_mp() >= target;')
+    # A refused meal (e.g. auto_limitConsume) must not spin the main loop.
+    path=once(path,'autoEat(min(item_amount($item[hunter brain]), fullness_limit() - my_fullness()), $item[hunter brain]);',
+        "int before = item_amount($item[hunter brain]);\n        if (!autoEat(min(before, fullness_limit() - my_fullness()), $item[hunter brain]) || item_amount($item[hunter brain]) >= before) break;")
     replace_module(p,'path',path)
     p='autoscend/quests/level_13.ash'
     tower=read(p)
@@ -709,6 +941,9 @@ import <donz/dz_tests.ash>''')
     main=once(main,'scripts/autoscend/auto_pre_adv.ash','scripts/donz/dz_pre.ash')
     main=span(main,'if (!get_property("auto_disableExcavator").to_boolean())','backupSetting("hpAutoRecovery",', '''backupSetting("spadingScript", "donz/dz_watch.ash");
     ''')
+    main=once(main,'auto_checkTrainSet();','dz_train_route();')
+    main=once(main,'boolean result = call boolean task_function();',
+        'if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;\n            boolean result = call boolean task_function();')
     main=once(main,'auto_getClanPhotoBoothDefaultItems();','// Our picks were made before day initialization.')
     main=once(main,'auto_getClanPhotoBoothEffect("space",3);','// Leave other clans alone.')
     main=once(main,'while(zataraClanmate());','// Skip the optional clan-hopping fortune consult.')
@@ -733,7 +968,7 @@ def install(s,root,check):
         if path.exists():
             old=path.read_text(encoding='utf-8')
             if old==body: continue
-            if not old.startswith(('// Don Zombie 1.0 | generated companion','// Don Zombie 1.1 | generated companion')):
+            if not old.startswith(('// Don Zombie 1.0 | generated companion','// Don Zombie 1.1 | generated companion','// Don Zombie 1.2 | generated companion')):
                 raise ValueError('Unrecognized file, left untouched: '+str(path))
         todo.append((path,body))
     if check:

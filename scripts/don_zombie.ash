@@ -1,9 +1,9 @@
-// Don Zombie 1.1 | generated companion for loathers/autoscend
+// Don Zombie 1.2 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
 since r29310; // eat: expose Base modifiers to numeric_modifier
 
 /***
@@ -17,6 +17,8 @@ since r29310; // eat: expose Base modifiers to numeric_modifier
 import <autoscend/autoscend_header.ash>
 import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
+import <donz/dz_diner.ash>
+import <donz/dz_train.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_tests.ash>
 import <donz/dz_combat.ash>		//this file contains its own header. so it needs to be imported early
@@ -1871,7 +1873,8 @@ boolean process_tasks()
 		auto_log_debug("Attempting to execute task " + i + " " + task_function);
 		if (condition_function == "" || (call boolean condition_function()))
 		{
-			boolean result = call boolean task_function();
+			if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;
+            boolean result = call boolean task_function();
 			if (result)
 			{
 				return true;
@@ -2029,7 +2032,7 @@ boolean doTasks()
 	auto_chapeau();
 	auto_buyFireworksHat();
 	auto_CMCconsult();
-	auto_checkTrainSet();
+	dz_train_route();
 	prioritizeGoose();
 	auto_useWardrobe();
 	auto_MayamClaimAll();
@@ -2314,6 +2317,10 @@ void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "train" && count(args) <= 2) {
+        dz_train_config(count(args) == 2 ? to_lower_case(args[1]) : "");
+        return;
+    }
     if (cmd == "ml" && count(args) <= 2) {
         dz_bath_config(count(args) == 2 ? to_lower_case(args[1]) : "");
         return;

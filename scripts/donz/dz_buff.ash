@@ -1,9 +1,9 @@
-// Don Zombie 1.1 | generated companion for loathers/autoscend
+// Don Zombie 1.2 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
 boolean buffMaintain(skill source, effect buff, item mustEquip, int mp_min, int casts, int turns, boolean speculative)
 {
 	if(!glover_usable(buff))

@@ -1,9 +1,9 @@
-// Don Zombie 1.1 | generated companion for loathers/autoscend
+// Don Zombie 1.2 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
 // Pure tests. No requests, writes, equipment changes or adventures.
 void dz_expect(boolean pass, string test) {
     if (!pass) abort("[Don Zombie] Test failed: " + test);
@@ -53,5 +53,27 @@ void dz_tests() {
     dz_expect(dz_bath_reason(9,3,5,500,0,0,100,false) == "wait for level 10", "no expensive cast early");
     dz_expect(dz_bath_reason(10,4,5,231,0,0,100,false) == "", "optional fifth cast");
     dz_expect(dz_bath_confirmed(0,1,30) && !dz_bath_confirmed(0,0,30) && !dz_bath_confirmed(0,1,0), "BCZ receipt");
-    print("[Don Zombie] PASS. All 37 offline checks passed.", "green");
+    string doubled = dz_train_layout(true,true,true,true,8);
+    dz_expect(dz_train_valid(doubled) && contains_text(doubled,"coal_hopper,trackside_diner"),"double the diner");
+    dz_expect(contains_text(doubled,"ore_hopper,water_bridge") && contains_text(doubled,"logging_mill"),"quest stations");
+    dz_expect(dz_train_id("coal_hopper") == 8 && dz_train_id("trackside_diner") == 19,"train piece IDs");
+    dz_expect(!dz_train_valid(replace_string(doubled,"ore_hopper","meat_mine")) && !dz_train_valid("unknown"),"reject malformed layouts");
+    dz_expect(dz_train_wait(0,-40)==0 && dz_train_wait(3,3)==40 && dz_train_wait(42,3)==1 && dz_train_wait(43,3)==0,"configuration cooldown");
+    dz_expect(dz_diner_distance(doubled,0)==4 && dz_diner_distance(doubled,3)==1 && dz_diner_distance(doubled,4)==8,"Diner countdown");
+    dz_expect(dz_diner_distance(doubled,11)==1 && dz_diner_distance("",0)==0,"wrapped countdown");
+    dz_expect(dz_double_food("auto",4,3) && !dz_double_food("auto",4,4) && !dz_double_food("auto",0,0), "high quality food deficit");
+    dz_expect(dz_double_food("brains",0,0) && !dz_double_food("off",3,0),"forced layout");
+    dz_expect(contains_text(dz_train_layout(false,true,true,true,10),"coal_hopper,brawn_silo"),"early leveling");
+    dz_expect(contains_text(dz_train_layout(false,true,true,true,11),"coal_hopper,logging_mill"),"bridge boost");
+    dz_expect(contains_text(dz_train_layout(true,false,false,false,12),"groin_silo,tower_sewage"),"no ore or ML");
+    string diner = "Your toy train moves ahead to the <b>Trackside Diner</b>. What a coincidence, the diner is serving more of that food you just found! ";
+    dz_expect(dz_diner_amount(diner+"You acquire an item: <b>good brain</b>")==1,"single brain");
+    dz_expect(dz_diner_amount(diner+"You acquire <b>2 hunter brains</b>")==2,"two brains");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: boss brain (2)")==2,"stacked brain");
+    dz_expect(dz_diner_amount(diner+"You acquire an item: toast. You acquire an item: hunter brain")==0,"ordinary drop excluded");
+    dz_expect(dz_diner_amount("Your toy train moves ahead to the Trackside Diner. Somebody dropped some food by the tracks. You acquire an item: good brain")==0,"fallback excluded");
+    dz_expect(dz_diner_amount("You acquire an item: good brain")==0,"missing Diner excluded");
+    dz_expect(dz_parse_diner(diner+"You acquire an item: <b>decent brain</b>").kind=="decent","Diner quality");
+    dz_expect(dz_parse_diner(diner+"You acquire <b>2 crappy brains</b> You acquire an item: boss brain").kind=="crappy","first Diner reward only");
+    print("[Don Zombie] PASS. All 57 offline checks passed.", "green");
 }

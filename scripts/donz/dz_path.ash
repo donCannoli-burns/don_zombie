@@ -1,9 +1,9 @@
-// Don Zombie 1.1 | generated companion for loathers/autoscend
+// Don Zombie 1.2 | generated companion for loathers/autoscend
 // Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend.
 // https://github.com/loathers/autoscend | CC BY-NC-SA 4.0
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
-// verification, pull priorities, skill route, horde checks, BCZ Blood Bath and prism controls.
+// verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing and prism controls.
 // TODO: Visit hermit.php for free (10-leaf) clover _zombieClover
 
 // DONE: buffs
@@ -256,7 +256,8 @@ boolean LM_zombieSlayer()
 	
 	while(item_amount($item[hunter brain]) > 0 && my_fullness() < fullness_limit())
 	{
-		autoEat(min(item_amount($item[hunter brain]), fullness_limit() - my_fullness()), $item[hunter brain]);
+		int before = item_amount($item[hunter brain]);
+        if (!autoEat(min(before, fullness_limit() - my_fullness()), $item[hunter brain]) || item_amount($item[hunter brain]) >= before) break;
 	}
 
 	zombieSlayer_buySkills();

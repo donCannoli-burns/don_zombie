@@ -1,4 +1,4 @@
-# Don Zombie 1.1.0
+# Don Zombie 1.2.0
 
 A KoLmafia companion for **Softcore Zombie Slayer**. It runs Autoscend's quests, sets a short opening pull list and tries to earn the clan's Sheriff pistol contribution while you advance. Start each new ascension yourself. It never starts the next one.
 
@@ -59,6 +59,24 @@ Use `sc`, `tt`, `pm`, `sa`, `db` or `at` for Seal Clubber, Turtle Tamer, Pastama
 - Skill buying targets Insatiable Hunger, Plague Claws and Ravenous Pounce in that order when offered, then finishes Anger and Master. Horde restoration checks minions. The route keeps normal questing while waiting for hunters, with no dedicated deputy farming loop.
 - Before the contribution, the script prioritizes the supply list, then the fake arrow-through-the-head and astronaut helmet as prop picks allow. It uses an early Towering Muscles if possible and spends remaining effect picks on Wild and Westy! It skips additional booth setup once the contribution is resolved or waived.
 
+## Copying brains with the model train set
+
+With a model train set in your workshed, the default route puts the **Coal Hopper immediately before the Trackside Diner** while you need food. The Diner can copy the most recent eligible food drop from combat. Coal can turn that into two copies. A later eligible food can replace the one you wanted, and the Diner can give fallback food if there is no fresh drop. The Brain Silo gives Mysticality.
+
+| gCLI command | Result |
+| --- | --- |
+| `don_zombie train` | Inspect the track, advances to the Diner, cooldown, preferred layout and observed brain copies by type this ascension. |
+| `don_zombie train auto` | Default. Double the Diner while remaining fullness exceeds the number of hunter and boss brains in inventory. Otherwise keep the Diner and double Muscle, or bridge parts at level 11 or higher if still needed. |
+| `don_zombie train brains` | Keep coal before the Diner even when full or stocked for the day. |
+| `don_zombie train off` | Leave the layout alone. Also prevent automatic installation in an empty workshed and automatic replacement of a train. |
+| `don_zombie train stock` | Use Autoscend's usual train and workshed choices. |
+
+These commands only inspect or save the character preference `donZ_trainMode`. Use `don_zombie run` or `don_zombie run pm` to apply the plan while questing. The game locks the track for **40 train advances** after a change. The script checks the workshed page before submitting, skips a matching track and stops if KoLmafia cannot confirm a submitted layout. A change of mode does not bypass the lock.
+
+- Both Diner layouts retain the Logging Mill and keep the Ore Hopper while the Trapper needs ore. They leave the Sheriff gear and encounter order alone. The route spends no extra adventures farming drops or waiting for the Diner.
+- With `auto_workshed` on automatic, Autoscend can install an available train in an empty workshed. The Diner modes keep that train after the bridge. If you already have another workshed, install the train yourself or use Autoscend's explicit setting if you want a swap. An explicit `auto_workshed` choice still takes precedence, including in `off` mode. Don Zombie adds no purchase or pull for the train.
+- Don Zombie counts the first recognized brain stack after the Diner's copy message, once per train stop. Check `don_zombie train` to see what worked on your account. **Individual brain types, including hunter and boss brains, have not been confirmed in live play.** The count can miss unfamiliar messages or separate stacks. It excludes ordinary monster drops and manual play outside the observer. Eating and horde management use real inventory, so missed messages do not cost you the food.
+
 ## Monster Level from BCZ Blood Bath
 
 Don Zombie uses [BCZ: Blood Bath](https://wiki.kingdomofloathing.com/BCZ:_Blood_Bath) automatically when Autoscend requests more ML and the bonus fits. Bloodbathed lasts 30 adventures and adds 5 ML per level, up to 75 ML, along with +100% weapon damage and +5% combat frequency. At level 8 the bonus is +40 ML.
@@ -107,11 +125,12 @@ The badge comes from Mayor Ghost in Dreadsylvania. The moustache comes from Ches
 
 For a Git installation, use `git update donCannoli-burns-don_zombie` in the gCLI, then run `don_zombie test`. Use KoLmafia's script manager to remove a Git installation. For a standalone installation, rerun the Python installer after an Autoscend update and then run the tests. Back up local edits first. To remove a standalone copy when idle, remove only `scripts/don_zombie.ash` and `scripts/donz/`. Its character preferences begin with `donZ_`.
 
-KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 37 embedded tests include ML limits, costs and receipt checks. Simulated KoLmafia sessions exercised the Blood Bath provider with the standalone gem and socketed Codpiece. Separate hunter simulations covered combat ordering and recovery, including a pre-existing attack order, missing list, wrong clan, missing receipt and ascension change. The tests used synthetic server responses. No live ascension, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Route performance depends on your account, gear, skill points, resources and upstream scripts. Watch the first run, especially the deputy.
+KoLmafia r29552 verified the main script, pre-adventure hook and observer. The 57 embedded tests include ML limits, costs, train layouts, cooldowns and reward parsing. Offline KoLmafia sessions exercised the workshed choice and all eight slots, a server lockout, single and double brain messages, duplicate fight pages and ascension resets. Other simulations covered Blood Bath with both gem setups, hunter combat ordering, missing gear, wrong clan and recovery. The tests used saved pages and simulated responses. No live ascension, train change, brain duplication, cast, booth visit, raid, pull, prism choice or speed benchmark was performed. Watch the first run, especially the deputy.
 
 ### References and license
 
 - [Autoscend source and setup](https://github.com/loathers/autoscend) and [tested revision](https://github.com/loathers/autoscend/tree/4ab529d119c2c3fe5b96d45d4cbb2f51f53d90ef)
+- [Model train set stations and rules](https://wiki.kingdomofloathing.com/Play_with_your_train)
 - [Zombie Slayer](https://wiki.kingdomofloathing.com/Zombie_Slayer), [Check for photo booth supplies](https://wiki.kingdomofloathing.com/Check_for_photo_booth_supplies), [Behind the Gash](https://wiki.kingdomofloathing.com/Behind_the_Gash)
 
-Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, pre-adventure gear, Blood Bath decisions, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
+Adapted from Autoscend by its contributors, based on sl_ascend and cc_ascend. Don Zombie changes the entry point, pull and skill priorities, horde checks, workshed routing, pre-adventure gear, Blood Bath decisions, combat order, supply tracking and end-of-run handling. Distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See LICENSE.txt. This is an independent adaptation.
