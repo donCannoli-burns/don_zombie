@@ -944,8 +944,9 @@ boolean auto_pre_adventure()
     if (dz_window(my_level(),place.wanderers,dz_state())) {
         if (equipped_item($slot[off-hand]) == $item[unstable fulminate] && place == $location[The Haunted Boiler Room])
             abort("[Don Zombie] Boiler gear conflicts with the list. Resolve the deputy in other wandering zones first.");
-        if (!autoForceEquip($slot[off-hand],$item[photo booth supply list]))
+        if (!autoForceEquip($slot[off-hand],$item[photo booth supply list]) || !dz_armed())
             abort("[Don Zombie] Could not lock the supply list. No next adventure.");
+        dz_list_locked = true;
     }
 	equipMaximizedGear();
 	auto_handleRetrocape(); // has to be done after equipMaximizedGear otherwise the maximizer reconfigures it
@@ -1123,6 +1124,7 @@ void main()
 	}
 	finally
 	{
+		dz_list_locked = false;
 		if (!ret)
 		{
 			auto_log_error("Error running auto_pre_adv.ash, setting auto_interrupt=true");

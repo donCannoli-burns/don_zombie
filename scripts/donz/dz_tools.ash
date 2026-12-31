@@ -120,7 +120,7 @@ boolean dz_has_pull(item it) {
 }
 void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4.3  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.4  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_war_status();

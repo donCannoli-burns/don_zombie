@@ -24,6 +24,16 @@ void dz_tests() {
     dz_expect(dz_hunter_level(1213) == 0 && dz_hunter_level(1219) == 7 && dz_hunter_level(1220) == 8 && dz_hunter_level(1221) == 9,"hunter IDs");
     dz_expect(!dz_window(7,true,"waiting") && dz_window(8,true,"waiting") && dz_window(11,true,"waiting"),"level window");
     dz_expect(!dz_window(10,false,"waiting") && !dz_window(8,true,"donated") && !dz_window(9,true,"unlocked"),"release off-hand");
+    string bowling = "5item,+200bonus familiar scrapbook,-off-hand, 1hand,+equip industrial fire extinguisher,+equip McHugeLarge left pole,+equip LED candle";
+    string protectedGoal = dz_list_goals(bowling,true);
+    dz_expect(dz_window(13,$location[The Hidden Bowling Alley].wanderers,"waiting") && !dz_window(13,true,"waived"),"bowling protection and waiver");
+    dz_expect(protectedGoal == "5item,+200bonus familiar scrapbook,+equip industrial fire extinguisher,+equip LED candle,-off-hand,1hand","drop the pending pole, keep compatible gear");
+    dz_expect(dz_list_goals(protectedGoal,true) == protectedGoal,"repeated finalization keeps one hand lock");
+    dz_expect(dz_list_goals(bowling,false) == bowling,"no changes outside list protection");
+    dz_expect(dz_list_goals("2Muscle experience percent,Mysticality experience percent,Moxie experience percent,",true) == "2Muscle experience percent,Mysticality experience percent,Moxie experience percent,-off-hand,1hand","stat-gain pass cannot swap in the scrapbook");
+    dz_expect(dz_list_goals("HP 933min 933max, MP 142min 142max,-hat,",true) == "HP 933min 933max,MP 142min 142max,-hat,-off-hand,1hand","preserve hands when protecting HP and MP");
+    dz_expect(dz_list_goals("+equip Apriling band quad tom,+equip candy cane sword cane",true) == "+equip candy cane sword cane,-off-hand,1hand","drop a two-hander and preserve the cane");
+    dz_expect(dz_list_goals("equip Roman Candelabra,-equip familiar scrapbook,+1bonus The Eternity Codpiece",true) == "-equip familiar scrapbook,+1bonus The Eternity Codpiece,-off-hand,1hand","keep exclusions and Codpiece bonus");
     dz_expect($location[Noob Cave].wanderers && !$location[The Dire Warren].wanderers,"zone flags");
     dz_expect($skill[Check for photo booth supplies].to_int() == 7533 && $item[photo booth supply list].to_int() == 11671,"Mafia IDs");
     string [int] choices;
@@ -194,5 +204,5 @@ void dz_tests() {
     dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
     dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
     dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
-    print("[Don Zombie] PASS. All 123 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 131 offline checks passed.", "green");
 }

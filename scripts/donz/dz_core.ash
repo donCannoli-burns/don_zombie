@@ -28,6 +28,25 @@ boolean dz_have_list() {
     return dz_armed() || item_amount($item[photo booth supply list]) > 0;
 }
 string dz_trim(string value) { return replace_all(create_matcher("^ +| +$",value),""); }
+// Local to the pre-adventure hook, only after the list is physically equipped.
+boolean dz_list_locked = false;
+string dz_list_goals(string req, boolean locked) {
+    if (!locked) return req;
+    // finalizeMaximize can append a tentative off-hand after autoForceEquip.
+    // Stat-gain and HP/MP simulations also build fresh goals without slot locks.
+    string keep = "";
+    foreach i,part in split_string(req,",") {
+        string term = dz_trim(part);
+        if (term == "" || ($strings[-off-hand,1hand,1handed] contains to_lower_case(term))) continue;
+        matcher force = create_matcher("(?i)^\\+?equip\\s+(.+)$",term);
+        if (find(force)) {
+            item it = to_item(group(force,1));
+            if (it.to_slot() == $slot[off-hand] || weapon_hands(it) > 1) continue;
+        }
+        keep += term + ",";
+    }
+    return keep + "-off-hand,1hand";
+}
 string dz_plain(string page) {
     page = replace_all(create_matcher("(?s)<[^>]*>", page), " ");
     return dz_trim(replace_all(create_matcher("\\s+", replace_string(to_lower_case(page), "&nbsp;", " ")), " "));
@@ -79,8 +98,16 @@ void dz_guard() {
 }
 void dz_check_gear(location where) {
     dz_guard();
-    if (dz_window(my_level(),where.wanderers,dz_state()) && !dz_armed())
-        abort("[Don Zombie] The supply list is missing from your off-hand. Resolve any gear conflict before the next adventure.");
+    if (!dz_window(my_level(),where.wanderers,dz_state()) || dz_armed()) return;
+    // Repair a late swap once, only when this hook already secured the list.
+    // Never undo an incompatible quest loadout or proceed on an equip result alone.
+    if (dz_list_locked && where != $location[The Haunted Boiler Room] &&
+        weapon_hands(equipped_item($slot[weapon])) <= 1 && item_amount($item[photo booth supply list]) > 0) {
+        print("[Don Zombie] Restoring the supply list after a late gear change at " + where + ".", "blue");
+        if (equip($slot[off-hand],$item[photo booth supply list]) && dz_armed()) return;
+    }
+    abort("[Don Zombie] Could not verify the supply list at " + where + ". Weapon " +
+        equipped_item($slot[weapon]) + " | off-hand " + equipped_item($slot[off-hand]) + ". Check gear before resuming.");
 }
 string dz_class_name(string code) {
     switch (code) {

@@ -4,6 +4,10 @@
 // https://creativecommons.org/licenses/by-nc-sa/4.0/
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
 // verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
+string dz_gear_max(string req) {
+    return dz_list_goals(dz_cod_max(req),dz_list_locked);
+}
+
 string getMaximizeSlotPref(slot s)
 {
 	return "_auto_maximize_equip_" + s.to_string();
@@ -218,7 +222,7 @@ item[slot] speculatedMaximizerEquipment(string statement)
 	item [slot] res;
 	boolean weaponPicked;
 	boolean offhandPicked;
-	foreach i,entry in maximize(dz_cod_max(statement),0,0,true,true)	//can't use autoMaximize "Aggregate reference expected"
+	foreach i,entry in maximize(dz_gear_max(statement),0,0,true,true)	//can't use autoMaximize "Aggregate reference expected"
 	{
 		if(i>15)
 		{
@@ -432,7 +436,7 @@ void equipStatgainIncreasers(boolean[stat] increaseThisStat, boolean alwaysEquip
 			maximizerStatement += "1handed,";		//ignore incompatible weapons
 		}
 	}
-	if(!maximize(dz_cod_max(maximizerStatement),true))
+	if(!maximize(dz_gear_max(maximizerStatement),true))
 	{
 		if(!alwaysEquip)
 		{	//can't do it, give up
@@ -999,7 +1003,7 @@ void finalizeMaximize(boolean speculative)
 		}
 	}
 	
-	set_property("auto_maximize_current",dz_cod_max(get_property("auto_maximize_current")));
+	set_property("auto_maximize_current",dz_gear_max(get_property("auto_maximize_current")));
 	// We could have added LED Candle to maximizer earlier when Jill was our familiar, but it's been replaced.
 	if (my_familiar()!=$familiar[jill-of-all-trades])
 	{
@@ -1311,7 +1315,7 @@ void equipRollover(boolean silent)
 		}
 	}
 
-	maximize(dz_cod_max(to_max), false);
+	maximize(dz_gear_max(to_max), false);
 
 	if(!in_hardcore() && !silent)
 	{

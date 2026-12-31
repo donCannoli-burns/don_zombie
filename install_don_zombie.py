@@ -297,6 +297,25 @@ boolean dz_have_list() {
     return dz_armed() || item_amount($item[photo booth supply list]) > 0;
 }
 string dz_trim(string value) { return replace_all(create_matcher("^ +| +$",value),""); }
+// Local to the pre-adventure hook, only after the list is physically equipped.
+boolean dz_list_locked = false;
+string dz_list_goals(string req, boolean locked) {
+    if (!locked) return req;
+    // finalizeMaximize can append a tentative off-hand after autoForceEquip.
+    // Stat-gain and HP/MP simulations also build fresh goals without slot locks.
+    string keep = "";
+    foreach i,part in split_string(req,",") {
+        string term = dz_trim(part);
+        if (term == "" || ($strings[-off-hand,1hand,1handed] contains to_lower_case(term))) continue;
+        matcher force = create_matcher("(?i)^\\+?equip\\s+(.+)$",term);
+        if (find(force)) {
+            item it = to_item(group(force,1));
+            if (it.to_slot() == $slot[off-hand] || weapon_hands(it) > 1) continue;
+        }
+        keep += term + ",";
+    }
+    return keep + "-off-hand,1hand";
+}
 string dz_plain(string page) {
     page = replace_all(create_matcher("(?s)<[^>]*>", page), " ");
     return dz_trim(replace_all(create_matcher("\\s+", replace_string(to_lower_case(page), "&nbsp;", " ")), " "));
@@ -348,8 +367,16 @@ void dz_guard() {
 }
 void dz_check_gear(location where) {
     dz_guard();
-    if (dz_window(my_level(),where.wanderers,dz_state()) && !dz_armed())
-        abort("[Don Zombie] The supply list is missing from your off-hand. Resolve any gear conflict before the next adventure.");
+    if (!dz_window(my_level(),where.wanderers,dz_state()) || dz_armed()) return;
+    // Repair a late swap once, only when this hook already secured the list.
+    // Never undo an incompatible quest loadout or proceed on an equip result alone.
+    if (dz_list_locked && where != $location[The Haunted Boiler Room] &&
+        weapon_hands(equipped_item($slot[weapon])) <= 1 && item_amount($item[photo booth supply list]) > 0) {
+        print("[Don Zombie] Restoring the supply list after a late gear change at " + where + ".", "blue");
+        if (equip($slot[off-hand],$item[photo booth supply list]) && dz_armed()) return;
+    }
+    abort("[Don Zombie] Could not verify the supply list at " + where + ". Weapon " +
+        equipped_item($slot[weapon]) + " | off-hand " + equipped_item($slot[off-hand]) + ". Check gear before resuming.");
 }
 string dz_class_name(string code) {
     switch (code) {
@@ -1057,6 +1084,16 @@ void dz_tests() {
     dz_expect(dz_hunter_level(1213) == 0 && dz_hunter_level(1219) == 7 && dz_hunter_level(1220) == 8 && dz_hunter_level(1221) == 9,"hunter IDs");
     dz_expect(!dz_window(7,true,"waiting") && dz_window(8,true,"waiting") && dz_window(11,true,"waiting"),"level window");
     dz_expect(!dz_window(10,false,"waiting") && !dz_window(8,true,"donated") && !dz_window(9,true,"unlocked"),"release off-hand");
+    string bowling = "5item,+200bonus familiar scrapbook,-off-hand, 1hand,+equip industrial fire extinguisher,+equip McHugeLarge left pole,+equip LED candle";
+    string protectedGoal = dz_list_goals(bowling,true);
+    dz_expect(dz_window(13,$location[The Hidden Bowling Alley].wanderers,"waiting") && !dz_window(13,true,"waived"),"bowling protection and waiver");
+    dz_expect(protectedGoal == "5item,+200bonus familiar scrapbook,+equip industrial fire extinguisher,+equip LED candle,-off-hand,1hand","drop the pending pole, keep compatible gear");
+    dz_expect(dz_list_goals(protectedGoal,true) == protectedGoal,"repeated finalization keeps one hand lock");
+    dz_expect(dz_list_goals(bowling,false) == bowling,"no changes outside list protection");
+    dz_expect(dz_list_goals("2Muscle experience percent,Mysticality experience percent,Moxie experience percent,",true) == "2Muscle experience percent,Mysticality experience percent,Moxie experience percent,-off-hand,1hand","stat-gain pass cannot swap in the scrapbook");
+    dz_expect(dz_list_goals("HP 933min 933max, MP 142min 142max,-hat,",true) == "HP 933min 933max,MP 142min 142max,-hat,-off-hand,1hand","preserve hands when protecting HP and MP");
+    dz_expect(dz_list_goals("+equip Apriling band quad tom,+equip candy cane sword cane",true) == "+equip candy cane sword cane,-off-hand,1hand","drop a two-hander and preserve the cane");
+    dz_expect(dz_list_goals("equip Roman Candelabra,-equip familiar scrapbook,+1bonus The Eternity Codpiece",true) == "-equip familiar scrapbook,+1bonus The Eternity Codpiece,-off-hand,1hand","keep exclusions and Codpiece bonus");
     dz_expect($location[Noob Cave].wanderers && !$location[The Dire Warren].wanderers,"zone flags");
     dz_expect($skill[Check for photo booth supplies].to_int() == 7533 && $item[photo booth supply list].to_int() == 11671,"Mafia IDs");
     string [int] choices;
@@ -1227,7 +1264,7 @@ void dz_tests() {
     dz_expect(!dz_rift_can_hit(200,100,90,80,0),"Rift round limit");
     dz_expect(dz_rift_progress(0,0,0,1,1) && !dz_rift_progress(0,0,0,0,0) && !dz_rift_progress(0,0,0,1,0),"both combat counters must advance");
     dz_expect(!dz_rift_progress(1,0,0,1,1) && !dz_rift_progress(0,1,0,1,1) && !dz_rift_progress(0,0,5,1,1),"stop on turns, adventures or horde spent");
-    print("[Don Zombie] PASS. All 123 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 131 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1346,7 +1383,7 @@ boolean dz_has_pull(item it) {
 }
 void dz_war_status();
 void dz_status() {
-    print("Don Zombie 1.4.3  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.4  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_war_status();
@@ -1777,12 +1814,17 @@ boolean candyBlock() { return dz_candy_block(); }
     replace_module(p,'any','\n'.join((line[1:] if line.startswith(' \t') else line).rstrip() for line in quests.splitlines()).rstrip()+'\n')
     p='autoscend/auto_equipment.ash'
     equipment=read(p)
-    # Put the same candidate into the speculative and applied final loadout.
+    # Apply the Codpiece bonus and protect the list in both normal and stat-gain passes.
+    equipment="""string dz_gear_max(string req) {
+    return dz_list_goals(dz_cod_max(req),dz_list_locked);
+}
+
+"""+equipment
     at="// We could have added LED Candle to maximizer earlier when Jill was our familiar, but it's been replaced."
-    equipment=once(equipment,at,'set_property("auto_maximize_current",dz_cod_max(get_property("auto_maximize_current")));\n\t'+at)
+    equipment=once(equipment,at,'set_property("auto_maximize_current",dz_gear_max(get_property("auto_maximize_current")));\n\t'+at)
     for term in ['statement,0,0,true,true','maximizerStatement,true','to_max, false']:
         arg, args = term.split(',',1)
-        equipment=once(equipment,'maximize('+term+')','maximize(dz_cod_max('+arg+'),'+args+')')
+        equipment=once(equipment,'maximize('+term+')','maximize(dz_gear_max('+arg+'),'+args+')')
     replace_module(p,'equipment',equipment)
     p='autoscend/auto_util.ash'
     util=read(p)
@@ -1858,14 +1900,16 @@ boolean candyBlock() { return dz_candy_block(); }
     if (dz_window(my_level(),place.wanderers,dz_state())) {
         if (equipped_item($slot[off-hand]) == $item[unstable fulminate] && place == $location[The Haunted Boiler Room])
             abort("[Don Zombie] Boiler gear conflicts with the list. Resolve the deputy in other wandering zones first.");
-        if (!autoForceEquip($slot[off-hand],$item[photo booth supply list]))
+        if (!autoForceEquip($slot[off-hand],$item[photo booth supply list]) || !dz_armed())
             abort("[Don Zombie] Could not lock the supply list. No next adventure.");
+        dz_list_locked = true;
     }''')
     pre=once(pre,'ret = auto_pre_adventure();','''dz_guard();
         if (dz_is_rift(my_location())) abort("[Don Zombie] Skipping unexpected Shadow Rift entry. Check relay.");
         ret = auto_pre_adventure();
         // Catch even a bypass, late gear change or a level gained during preparation.
         if (ret) dz_check_gear(my_location());''')
+    pre=once(pre,'if (!ret)\n\t\t{','dz_list_locked = false;\n\t\tif (!ret)\n\t\t{')
     pre=once(pre,'auto_ghost_prep(place);','''auto_ghost_prep(place);
     if (place == $location[The Haunted Billiards Room] && dz_cod_in_run() && auto_isInEternityCodpiece($item[giant pearl]))
         addToMaximize("250pool skill");''')
