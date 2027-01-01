@@ -146,7 +146,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.9  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.10  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();

@@ -6,6 +6,11 @@
 // verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 // Called through Autoscend's ML provider, never as a general mood or MP burn.
 boolean dz_bath_skip = false;
+// Keep the routine XP pass from adding 30 turns of ML with no minions
+// for healing. Explicit quest ML requests still use the usual checks.
+boolean dz_skip_routine_bath(location place, int horde, boolean avoidCombat) {
+    return horde <= 0 || place == $location[The eXtreme Slope] || avoidCombat;
+}
 int dz_bath_limit(string setting) {
     if (setting == "" || setting == "auto") return 3;
     if (find(create_matcher("^[0-5]$",setting))) return setting.to_int();

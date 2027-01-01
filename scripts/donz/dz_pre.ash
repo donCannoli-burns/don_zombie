@@ -877,7 +877,8 @@ boolean auto_pre_adventure()
 		}
 
 		// Avoid starting a +combat effect when chasing a noncombat.
-        dz_bath_skip = forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0);
+        dz_bath_skip = dz_skip_routine_bath(place,my_mp(),
+            forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0));
         try {
             auto_MaxMLToCap(auto_convertDesiredML(150), false);
         } finally {
@@ -1126,7 +1127,10 @@ void main()
         if (dz_is_rift(my_location())) abort("[Don Zombie] Skipping unexpected Shadow Rift entry. Check relay.");
         ret = auto_pre_adventure();
         // Catch even a bypass, late gear change or a level gained during preparation.
-        if (ret) dz_check_gear(my_location());
+        if (ret) {
+            dz_check_gear(my_location());
+            dz_check_slope(my_location());
+        }
 		if (pathHasFamiliar() && canChangeFamiliar() && my_familiar()==$familiar[none] && !isFantasyRealm(my_location())) {
 			abort("Trying to adventure with no familiar.");
 		}

@@ -62,6 +62,8 @@ Don Zombie remembers the clan you started with and quests while the hunters appe
 
 From level 8, the script keeps the list in your off-hand in zones where wanderers can appear. When the deputy arrives, it checks your clan and uses **Check for photo booth supplies** before attacking. A confirmed donation requires both a victory and the matching supply message.
 
+On the **eXtreme Slope**, the list takes the slot needed by the McHugeLarge left pole. While the pistol is pending, Don Zombie uses the eXtreme scarf, snowboarder pants and eXtreme mittens together. If you have the skis but lack the regular outfit, the script tries other quests first. It can collect missing pieces if it runs out of other work. Once the off-hand is free, the full ski set takes priority again.
+
 Use `don_zombie pistol` to see your local record. The script can only report encounters it observed and declarations you made. Check the booth for clan-wide progress.
 
 | Status | What to do |
@@ -153,7 +155,7 @@ For 30 adventures, Bloodbathed gives +5 ML per level (up to +75), +100% weapon d
 - `don_zombie ml auto` restores the default cap of three casts per day. Use `don_zombie ml 2` to set a different cap from 0 to 5.
 - `don_zombie ml off` prevents new casts. Any active effect runs its course.
 
-The cap persists in `donZ_bczMaxCasts`. Manual casts count toward it. The script protects your current level and checks the requested target and `auto_MLSafetyLimit` (default 150) before casting. It avoids routine casts while seeking noncombats. A forced noncombat blocks even an explicit quest request for high ML.
+The cap persists in `donZ_bczMaxCasts`. Manual casts count toward it. The script protects your current level and checks the requested target and `auto_MLSafetyLimit` (default 150) before casting. It skips routine casts while seeking noncombats, on the eXtreme Slope or when your horde is empty. A forced noncombat blocks even an explicit quest request for high ML.
 
 ### Optional Shadow Rifts
 
@@ -165,7 +167,7 @@ Equip enough accuracy and elemental weapon damage first. The script estimates a 
 
 ## Resuming a run
 
-Start with `don_zombie status`. It shows the current character, clan, pulls, pistol record, open Council quests and tower stage. Finish any open fight or choice in relay, then repeat your usual run command. The script can leave the Trick-or-Treating overview (choice 804) by itself.
+Start with `don_zombie status`. It shows the current character, clan, pulls, pistol record, completed and open Council quests, and tower stage. The bedtime summary also lists completed Council quests through level 12. Finish any open fight or choice in relay, then repeat your usual run command. The script can leave the Trick-or-Treating overview (choice 804) by itself.
 
 ### Low HP in combat
 

@@ -266,5 +266,25 @@ void dz_tests() {
     dz_expect(!dz_close_finish("(dzSwing:1974:5:186)(dzSwing:1974:6:108)",attacks,1974,7,32),"normal combat stays in Autoscend");
     dz_expect(!dz_close_finish("(last attempt)(dzSwing:1:6:145)(dzSwing:1:7:138)",attacks,1,8,131),"low damage is not a near win");
     dz_expect(!dz_close_finish("(last attempt)(dzSwing:1:6:145)(dzSwing:1:7:145)",attacks,1,8,20),"one large hit after a miss");
-    print("[Don Zombie] PASS. All 187 offline checks passed.", "green");
+    boolean waiting = dz_window(9,$location[The eXtreme Slope].wanderers,"waiting");
+    dz_expect(waiting && dz_slope_plan(waiting,true,false,false) == "defer","unfinished deputy and ski route with other quests");
+    dz_expect(dz_slope_plan(waiting,true,true,false) == "winter","regular outfit works with list and skis in inventory");
+    dz_expect(dz_slope_plan(waiting,true,false,true) == "collect","collect compatible outfit if no other work");
+    dz_expect(dz_slope_plan(waiting,true,true,true) == "winter","finish regular route before powerleveling");
+    dz_expect(dz_slope_plan(waiting,false,false,false) == "collect" && dz_slope_plan(waiting,false,true,false) == "winter","normal route without skis");
+    dz_expect(dz_slope_plan(dz_window(9,true,"donated"),true,false,false) == "skis","donation releases both poles");
+    dz_expect(dz_slope_plan(dz_window(9,true,"waived"),true,true,false) == "skis" && dz_slope_plan(dz_window(9,true,"unlocked"),true,false,true) == "skis","waived and already unlocked");
+    dz_expect(dz_skip_routine_bath($location[The Goatlet],0,false),"skip routine Blood Bath without a horde");
+    dz_expect(dz_skip_routine_bath($location[The eXtreme Slope],5,false),"keep Slope noncombats");
+    dz_expect(!dz_skip_routine_bath($location[The Goatlet],5,false) && dz_skip_routine_bath($location[The Goatlet],5,true),"normal ML and noncombat priorities");
+    string [string] progress;
+    dz_expect(dz_completed_council(progress) == "none yet","empty quest log");
+    progress["L02Larva"] = "finished";
+    progress["L07Cyrptic"] = "finished";
+    progress["L08Trapper"] = "finished";
+    progress["L10Garbage"] = "step9";
+    progress["L11MacGuffin"] = "started";
+    progress["M20Necklace"] = "finished";
+    dz_expect(dz_completed_council(progress) == "Mosquito larva, Cyrpt, Trapper","only confirmed Council completions");
+    print("[Don Zombie] PASS. All 199 offline checks passed.", "green");
 }

@@ -6,9 +6,37 @@
 // verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 // The main quest stays at step2 from the diary through the Council hand-in.
 // Use the individual branches and the non-Ed quest items for diagnostics.
+string [string] dz_council_names() {
+    string [string] names;
+    names["L02Larva"] = "Mosquito larva";
+    names["L03Rat"] = "Tavern";
+    names["L04Bat"] = "Boss Bat";
+    names["L05Goblin"] = "Goblin King";
+    names["L06Friar"] = "Friars";
+    names["L07Cyrptic"] = "Cyrpt";
+    names["L08Trapper"] = "Trapper";
+    names["L09Topping"] = "Highlands";
+    names["L10Garbage"] = "Giant Trash";
+    names["L11MacGuffin"] = "MacGuffin";
+    names["L12War"] = "Island war";
+    return names;
+}
+string dz_completed_council(string [string] stages) {
+    string finished = "";
+    foreach key,name in dz_council_names() {
+        if (stages[key] == "finished") finished += (finished == "" ? "" : ", ") + name;
+    }
+    return finished == "" ? "none yet" : finished;
+}
+void dz_print_completed() {
+    if (my_path() != $path[Zombie Slayer]) return;
+    string [string] stages;
+    foreach key in dz_council_names() stages[key] = get_property("quest" + key);
+    print("[Don Zombie] Council quests finished through L12 | " + dz_completed_council(stages));
+}
 string dz_open_council() {
     string open = "";
-    foreach q in $strings[L02Larva,L03Rat,L04Bat,L05Goblin,L06Friar,L07Cyrptic,L08Trapper,L09Topping,L10Garbage,L11MacGuffin,L12War] {
+    foreach q in dz_council_names() {
         string stage = get_property("quest" + q);
         if (stage != "finished") open += (open == "" ? "" : ", ") + q + " " + stage;
     }
@@ -80,6 +108,7 @@ void dz_check_diary() {
 
 void dz_quest_status() {
     if (my_path() != $path[Zombie Slayer]) return;
+    dz_print_completed();
     string open = dz_open_council();
     print("[Don Zombie] Council through L12 | " + (open == "" ? "complete" : open) +
         " | Tower " + get_property("questL13Final") + " | auto_stayInRun " + get_property("auto_stayInRun").to_boolean());

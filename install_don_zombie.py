@@ -639,6 +639,7 @@ boolean dz_close_finish(string state, string actions, int id, int round, int hp)
             print("[Don Zombie] Bedtime restored playable adventures. Resuming quests.", "blue");
             continue;
         }
+        dz_print_completed();
         if (done) auto_log_info("Done for today (" + my_daycount() + "), beep boop");
         return;
     }
@@ -779,6 +780,11 @@ string dz_medal_goal(string req) {
 """,
 'dz_ml.ash': r"""// Called through Autoscend's ML provider, never as a general mood or MP burn.
 boolean dz_bath_skip = false;
+// Keep the routine XP pass from adding 30 turns of ML with no minions
+// for healing. Explicit quest ML requests still use the usual checks.
+boolean dz_skip_routine_bath(location place, int horde, boolean avoidCombat) {
+    return horde <= 0 || place == $location[The eXtreme Slope] || avoidCombat;
+}
 int dz_bath_limit(string setting) {
     if (setting == "" || setting == "auto") return 3;
     if (find(create_matcher("^[0-5]$",setting))) return setting.to_int();
@@ -925,6 +931,24 @@ void dz_bath_config(string setting) {
         }
         print("[Don Zombie] Opening gear pulls = " + used + ". Remaining pulls = " + pulls_remaining(), "blue");
     }
+""",
+'dz_outfit.inc': r"""    string route = dz_slope_plan(dz_slope_list(),auto_haveMcHugeLargeSkis(),
+        possessOutfit("eXtreme Cold-Weather Gear",true),isAboutToPowerlevel());
+    if (route == "defer") {
+        auto_log_debug("Saving the Slope for later. The supply list blocks the McHugeLarge left pole.");
+        return false;
+    }
+    if (route == "skis") {
+        if (!auto_equipAllMcHugeLarge() || !dz_wearing_skis())
+            abort("[Don Zombie] Could not equip all five McHugeLarge pieces. Check the ski gear in relay.");
+    } else if (route == "winter") {
+        if (!autoOutfit("eXtreme Cold-Weather Gear"))
+            abort("[Don Zombie] Could not queue the eXtreme Cold-Weather Gear. Check equipment overrides.");
+    } else if (possessOutfit("eXtreme Cold-Weather Gear")) {
+        auto_log_warning("Cannot wear the eXtreme Cold-Weather Gear yet.");
+        return false;
+    }
+
 """,
 'dz_prep.ash': r"""// Inspect Mafia's five real socket slots and verify the same state in choice
 // 1588. Never ask retrieve_item or the maximizer to obtain a gem.
@@ -1077,9 +1101,37 @@ void dz_prep(string profile, boolean preview) {
 """,
 'dz_progress.ash': r"""// The main quest stays at step2 from the diary through the Council hand-in.
 // Use the individual branches and the non-Ed quest items for diagnostics.
+string [string] dz_council_names() {
+    string [string] names;
+    names["L02Larva"] = "Mosquito larva";
+    names["L03Rat"] = "Tavern";
+    names["L04Bat"] = "Boss Bat";
+    names["L05Goblin"] = "Goblin King";
+    names["L06Friar"] = "Friars";
+    names["L07Cyrptic"] = "Cyrpt";
+    names["L08Trapper"] = "Trapper";
+    names["L09Topping"] = "Highlands";
+    names["L10Garbage"] = "Giant Trash";
+    names["L11MacGuffin"] = "MacGuffin";
+    names["L12War"] = "Island war";
+    return names;
+}
+string dz_completed_council(string [string] stages) {
+    string finished = "";
+    foreach key,name in dz_council_names() {
+        if (stages[key] == "finished") finished += (finished == "" ? "" : ", ") + name;
+    }
+    return finished == "" ? "none yet" : finished;
+}
+void dz_print_completed() {
+    if (my_path() != $path[Zombie Slayer]) return;
+    string [string] stages;
+    foreach key in dz_council_names() stages[key] = get_property("quest" + key);
+    print("[Don Zombie] Council quests finished through L12 | " + dz_completed_council(stages));
+}
 string dz_open_council() {
     string open = "";
-    foreach q in $strings[L02Larva,L03Rat,L04Bat,L05Goblin,L06Friar,L07Cyrptic,L08Trapper,L09Topping,L10Garbage,L11MacGuffin,L12War] {
+    foreach q in dz_council_names() {
         string stage = get_property("quest" + q);
         if (stage != "finished") open += (open == "" ? "" : ", ") + q + " " + stage;
     }
@@ -1151,6 +1203,7 @@ void dz_check_diary() {
 
 void dz_quest_status() {
     if (my_path() != $path[Zombie Slayer]) return;
+    dz_print_completed();
     string open = dz_open_council();
     print("[Don Zombie] Council through L12 | " + (open == "" ? "complete" : open) +
         " | Tower " + get_property("questL13Final") + " | auto_stayInRun " + get_property("auto_stayInRun").to_boolean());
@@ -1343,6 +1396,32 @@ void dz_rift_free() {
         bought += 1;
     }
     return bought > 0;
+""",
+'dz_slope.ash': r"""// The left pole and supply list need the same hand. Pick a route before
+// forcing any gear or spending a forced noncombat.
+boolean dz_slope_list() {
+    return dz_window(my_level(),$location[The eXtreme Slope].wanderers,dz_state());
+}
+string dz_slope_plan(boolean list, boolean skis, boolean winter, boolean released) {
+    if (skis && !list) return "skis";
+    if (winter) return "winter";
+    // Work other quests while waiting for the deputy. If the rest of the
+    // route dried up, collect the regular outfit before powerleveling.
+    if (skis && list && !released) return "defer";
+    return "collect";
+}
+boolean dz_wearing_skis() {
+    foreach it in $items[McHugeLarge duffel bag,McHugeLarge right pole,McHugeLarge left pole,McHugeLarge left ski,McHugeLarge right ski]
+        if (!have_equipped(it)) return false;
+    return true;
+}
+void dz_check_slope(location place) {
+    if (place != $location[The eXtreme Slope] || get_property("questL08Trapper") != "step2") return;
+    if (is_wearing_outfit("eXtreme Cold-Weather Gear") || dz_wearing_skis()) return;
+    // Missing regular pieces are intentional only while collecting the outfit.
+    if (possessOutfit("eXtreme Cold-Weather Gear",true) || (!dz_slope_list() && auto_haveMcHugeLargeSkis()))
+        abort("[Don Zombie] Incomplete Slope outfit after preparation. Check equipment overrides in relay before spending another turn.");
+}
 """,
 'dz_tests.ash': r"""// Pure tests. No requests, writes, equipment changes or adventures.
 void dz_expect(boolean pass, string test) {
@@ -1606,7 +1685,27 @@ void dz_tests() {
     dz_expect(!dz_close_finish("(dzSwing:1974:5:186)(dzSwing:1974:6:108)",attacks,1974,7,32),"normal combat stays in Autoscend");
     dz_expect(!dz_close_finish("(last attempt)(dzSwing:1:6:145)(dzSwing:1:7:138)",attacks,1,8,131),"low damage is not a near win");
     dz_expect(!dz_close_finish("(last attempt)(dzSwing:1:6:145)(dzSwing:1:7:145)",attacks,1,8,20),"one large hit after a miss");
-    print("[Don Zombie] PASS. All 187 offline checks passed.", "green");
+    boolean waiting = dz_window(9,$location[The eXtreme Slope].wanderers,"waiting");
+    dz_expect(waiting && dz_slope_plan(waiting,true,false,false) == "defer","unfinished deputy and ski route with other quests");
+    dz_expect(dz_slope_plan(waiting,true,true,false) == "winter","regular outfit works with list and skis in inventory");
+    dz_expect(dz_slope_plan(waiting,true,false,true) == "collect","collect compatible outfit if no other work");
+    dz_expect(dz_slope_plan(waiting,true,true,true) == "winter","finish regular route before powerleveling");
+    dz_expect(dz_slope_plan(waiting,false,false,false) == "collect" && dz_slope_plan(waiting,false,true,false) == "winter","normal route without skis");
+    dz_expect(dz_slope_plan(dz_window(9,true,"donated"),true,false,false) == "skis","donation releases both poles");
+    dz_expect(dz_slope_plan(dz_window(9,true,"waived"),true,true,false) == "skis" && dz_slope_plan(dz_window(9,true,"unlocked"),true,false,true) == "skis","waived and already unlocked");
+    dz_expect(dz_skip_routine_bath($location[The Goatlet],0,false),"skip routine Blood Bath without a horde");
+    dz_expect(dz_skip_routine_bath($location[The eXtreme Slope],5,false),"keep Slope noncombats");
+    dz_expect(!dz_skip_routine_bath($location[The Goatlet],5,false) && dz_skip_routine_bath($location[The Goatlet],5,true),"normal ML and noncombat priorities");
+    string [string] progress;
+    dz_expect(dz_completed_council(progress) == "none yet","empty quest log");
+    progress["L02Larva"] = "finished";
+    progress["L07Cyrptic"] = "finished";
+    progress["L08Trapper"] = "finished";
+    progress["L10Garbage"] = "step9";
+    progress["L11MacGuffin"] = "started";
+    progress["M20Necklace"] = "finished";
+    dz_expect(dz_completed_council(progress) == "Mosquito larva, Cyrpt, Trapper","only confirmed Council completions");
+    print("[Don Zombie] PASS. All 199 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1751,7 +1850,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.9  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.10  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -2218,6 +2317,7 @@ import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
 import <donz/dz_progress.ash>
+import <donz/dz_slope.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>''')
     def replace_module(path,name,body):
@@ -2346,6 +2446,14 @@ void equipOverrides()""")
     def clean_module(body):
         return '\n'.join(line.rstrip() for line in body.splitlines()).rstrip()+'\n'
     replace_module(p,'island',clean_module(war))
+    # A ski outfit without its left pole cannot earn Extremity. Patch the
+    # quest itself so early routing and the ordinary task use the same plan.
+    p='autoscend/quests/level_08.ash'
+    trapper=span(read(p),'\t// First choice is the MtLargeHuge IOTM equipment',
+                 "\t// We don't need to force the first NC",SRC['dz_outfit.inc'])
+    trapper=once(trapper,'if (auto_haveMcHugeLargeSkis())\n\t\t{\n\t\t\tequip($slot[back]',
+        'if (auto_haveMcHugeLargeSkis() && !(dz_slope_list() && possessOutfit("eXtreme Cold-Weather Gear",true)))\n\t\t{\n\t\t\tequip($slot[back]')
+    replace_module(p,'trapper',clean_module(trapper))
     # This task runs before L12_islandWar and otherwise keeps asking for
     # new flyers if the opposing camp already owns the Arena.
     p='autoscend/auto_routing.ash'
@@ -2372,7 +2480,8 @@ void equipOverrides()""")
     pre=once(pre,'\tequipMaximizedGear();','\tdz_equip_adventure(false);')
     at='auto_MaxMLToCap(auto_convertDesiredML(150), false);'
     pre=once(pre,at,'''// Avoid starting a +combat effect when chasing a noncombat.
-        dz_bath_skip = forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0);
+        dz_bath_skip = dz_skip_routine_bath(place,my_mp(),
+            forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0));
         try {
             auto_MaxMLToCap(auto_convertDesiredML(150), false);
         } finally {
@@ -2400,7 +2509,10 @@ void equipOverrides()""")
         if (dz_is_rift(my_location())) abort("[Don Zombie] Skipping unexpected Shadow Rift entry. Check relay.");
         ret = auto_pre_adventure();
         // Catch even a bypass, late gear change or a level gained during preparation.
-        if (ret) dz_check_gear(my_location());''')
+        if (ret) {
+            dz_check_gear(my_location());
+            dz_check_slope(my_location());
+        }''')
     pre=once(pre,'if (!ret)\n\t\t{','dz_locked_offhand = $item[none];\n\t\tif (!ret)\n\t\t{')
     pre=once(pre,'auto_ghost_prep(place);','''auto_ghost_prep(place);
     if (place == $location[The Haunted Billiards Room] && dz_cod_in_run() && auto_isInEternityCodpiece($item[giant pearl]))

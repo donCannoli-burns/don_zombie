@@ -27,6 +27,7 @@ import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
 import <donz/dz_progress.ash>
+import <donz/dz_slope.ash>
 import <donz/dz_prep.ash>
 import <donz/dz_tests.ash>
 import <donz/dz_combat.ash>		//this file contains its own header. so it needs to be imported early
@@ -130,7 +131,7 @@ import <autoscend/quests/level_04.ash>
 import <autoscend/quests/level_05.ash>
 import <autoscend/quests/level_06.ash>
 import <autoscend/quests/level_07.ash>
-import <autoscend/quests/level_08.ash>
+import <donz/dz_trapper.ash>
 import <autoscend/quests/level_09.ash>
 import <autoscend/quests/level_10.ash>
 import <autoscend/quests/level_11.ash>
@@ -2296,6 +2297,7 @@ void auto_begin()
             print("[Don Zombie] Bedtime restored playable adventures. Resuming quests.", "blue");
             continue;
         }
+        dz_print_completed();
         if (done) auto_log_info("Done for today (" + my_daycount() + "), beep boop");
         return;
     }
