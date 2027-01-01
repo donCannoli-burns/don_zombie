@@ -585,6 +585,30 @@ void dz_diner_observe(int id, string page) {
     print("[Don Zombie] Hunter brain dropped | Diner in " + distance + " train advances.", "blue");
 }
 """,
+'dz_loop.inc': r"""    // Keep a stalled task list separate from a normal bedtime. A consumable
+    // can restore playable turns even after the task loop has ended.
+    int lastResume = -1;
+    while (true) {
+        while (doTasks()) consumeStuff();
+        if (dz_stalled) return;
+
+        int before = my_adventures();
+        int day = my_daycount();
+        boolean done = doBedtime();
+        dz_organ_status();
+        if (my_daycount() == day && my_turncount() != lastResume &&
+            dz_resume_after_bed(before, my_adventures(), auto_advToReserve(), my_inebriety(),
+                inebriety_limit(), get_property("_auto_doneToday").to_boolean(), almostRollover())) {
+            dz_guard();
+            dz_idle();
+            lastResume = my_turncount();
+            print("[Don Zombie] Bedtime restored playable adventures. Resuming quests.", "blue");
+            continue;
+        }
+        if (done) auto_log_info("Done for today (" + my_daycount() + "), beep boop");
+        return;
+    }
+""",
 'dz_main.inc': r"""void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
@@ -1077,6 +1101,13 @@ boolean dz_no_task() {
     dz_war_status();
     return false;
 }
+
+// A nightcap can add turns that cannot be played today. Only restart the
+// quest loop after a real gain, and only once at the same turn number.
+boolean dz_resume_after_bed(int before, int after, int reserve, int drunk, int limit,
+                            boolean stopping, boolean nearRoll) {
+    return !stopping && !nearRoll && after > before && after > reserve && drunk <= limit;
+}
 """,
 'dz_rift.ash': r"""// Leave the phone, choices and lodestone to the player. Only the separate
 // "rift free" command can request a Rift, through an already selected entrance.
@@ -1459,7 +1490,15 @@ void dz_tests() {
     dz_expect(dz_charm_conflict("unstarted","started",true,false),"do not restart Shen with his charm");
     dz_expect(dz_charm_conflict("finished","unstarted",false,true),"do not restart Ron with his charm");
     dz_expect(!dz_charm_conflict("finished","unstarted",true,false),"Shen charm and completed quest agree");
-    print("[Don Zombie] PASS. All 158 offline checks passed.", "green");
+    dz_expect(dz_resume_after_bed(1,22,2,4,4,false,false),"turn gain exactly at drinking limit");
+    dz_expect(!dz_resume_after_bed(1,22,2,8,4,false,false),"nightcap turns blocked by overdrinking");
+    dz_expect(!dz_resume_after_bed(1,2,2,1,4,false,false),"respect adventure reserve at bedtime");
+    dz_expect(!dz_resume_after_bed(1,22,2,0,4,true,false),"respect done for today");
+    dz_expect(!dz_resume_after_bed(1,22,2,0,4,false,true),"respect rollover stop");
+    dz_expect(!dz_resume_after_bed(22,22,2,4,4,false,false),"do not retry unchanged bedtime");
+    dz_expect(contains_text(dz_organ_line(22,20,20,8,4),"overdrunk by 4"),"display blocked nightcap adventures");
+    dz_expect(!contains_text(dz_organ_line(22,15,20,4,4),"overdrunk"),"at drinking limit may still adventure");
+    print("[Don Zombie] PASS. All 166 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1589,12 +1628,25 @@ boolean dz_has_pull(item it) {
     if (storage_amount(it) < 1 || !is_unrestricted(it) || item_amount(it)+equipped_amount(it)>0) return false;
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
+// The total adventure counter includes turns gained from overdrinking.
+string dz_organ_line(int turns, int full, int stomach, int drunk, int liver) {
+    string line = "Adventures " + turns + " | fullness " + full + "/" + stomach +
+        " | drunkenness " + drunk + "/" + liver;
+    if (drunk > liver) return line + " | overdrunk by " + (drunk - liver) + ", regular questing blocked";
+    return line + (drunk == liver ? " | at the drinking limit" : " | below the drinking limit");
+}
+void dz_organ_status() {
+    if (my_path() != $path[Zombie Slayer]) return;
+    print("[Don Zombie] " + dz_organ_line(my_adventures(), my_fullness(), fullness_limit(),
+        my_inebriety(), inebriety_limit()), my_inebriety() > inebriety_limit() ? "red" : "blue");
+}
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.7  |  Softcore Zombie Slayer + clan photo booth", "blue");
-    print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
+    print("Don Zombie 1.4.8  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_organ_status();
     dz_quest_status();
     dz_war_status();
     dz_rift_status();
@@ -2226,7 +2278,7 @@ boolean candyBlock() { return dz_candy_block(); }
         'auto_log_debug("Skipping the optional Kramco Sausage Goblin fight. No quest zone needs delay.");')
     main=once(main,'auto_log_info("I should not get here more than once because I pretty much just finished all my in-run stuff. Beep", "blue");\n\treturn false;',
         'return dz_no_task();')
-    main=once(main,'if(doBedtime())','if(!dz_stalled && doBedtime())')
+    main=span(main,'\t// the main loop of autoscend is doTasks()', '\n}\n\nvoid print_help_text()', SRC['dz_loop.inc'].rstrip())
     main=once(main,'auto_getClanPhotoBoothDefaultItems();','// Our picks were made before day initialization.')
     main=once(main,'auto_getClanPhotoBoothEffect("space",3);','// Leave other clans alone.')
     main=once(main,'while(zataraClanmate());','// Skip the optional clan-hopping fortune consult.')

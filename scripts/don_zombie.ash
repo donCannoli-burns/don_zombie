@@ -2274,16 +2274,29 @@ void auto_begin()
 		consumeStuff();
 	}
 	
-	// the main loop of autoscend is doTasks() which is actually called as part of the while.
-	while(doTasks())
-	{
-		consumeStuff();
-	}
+    // Keep a stalled task list separate from a normal bedtime. A consumable
+    // can restore playable turns even after the task loop has ended.
+    int lastResume = -1;
+    while (true) {
+        while (doTasks()) consumeStuff();
+        if (dz_stalled) return;
 
-	if(!dz_stalled && doBedtime())
-	{
-		auto_log_info("Done for today (" + my_daycount() + "), beep boop");
-	}
+        int before = my_adventures();
+        int day = my_daycount();
+        boolean done = doBedtime();
+        dz_organ_status();
+        if (my_daycount() == day && my_turncount() != lastResume &&
+            dz_resume_after_bed(before, my_adventures(), auto_advToReserve(), my_inebriety(),
+                inebriety_limit(), get_property("_auto_doneToday").to_boolean(), almostRollover())) {
+            dz_guard();
+            dz_idle();
+            lastResume = my_turncount();
+            print("[Don Zombie] Bedtime restored playable adventures. Resuming quests.", "blue");
+            continue;
+        }
+        if (done) auto_log_info("Done for today (" + my_daycount() + "), beep boop");
+        return;
+    }
 }
 
 void print_help_text()

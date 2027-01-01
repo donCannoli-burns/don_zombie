@@ -233,5 +233,13 @@ void dz_tests() {
     dz_expect(dz_charm_conflict("unstarted","started",true,false),"do not restart Shen with his charm");
     dz_expect(dz_charm_conflict("finished","unstarted",false,true),"do not restart Ron with his charm");
     dz_expect(!dz_charm_conflict("finished","unstarted",true,false),"Shen charm and completed quest agree");
-    print("[Don Zombie] PASS. All 158 offline checks passed.", "green");
+    dz_expect(dz_resume_after_bed(1,22,2,4,4,false,false),"turn gain exactly at drinking limit");
+    dz_expect(!dz_resume_after_bed(1,22,2,8,4,false,false),"nightcap turns blocked by overdrinking");
+    dz_expect(!dz_resume_after_bed(1,2,2,1,4,false,false),"respect adventure reserve at bedtime");
+    dz_expect(!dz_resume_after_bed(1,22,2,0,4,true,false),"respect done for today");
+    dz_expect(!dz_resume_after_bed(1,22,2,0,4,false,true),"respect rollover stop");
+    dz_expect(!dz_resume_after_bed(22,22,2,4,4,false,false),"do not retry unchanged bedtime");
+    dz_expect(contains_text(dz_organ_line(22,20,20,8,4),"overdrunk by 4"),"display blocked nightcap adventures");
+    dz_expect(!contains_text(dz_organ_line(22,15,20,4,4),"overdrunk"),"at drinking limit may still adventure");
+    print("[Don Zombie] PASS. All 166 offline checks passed.", "green");
 }

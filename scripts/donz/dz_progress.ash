@@ -113,3 +113,10 @@ boolean dz_no_task() {
     dz_war_status();
     return false;
 }
+
+// A nightcap can add turns that cannot be played today. Only restart the
+// quest loop after a real gain, and only once at the same turn number.
+boolean dz_resume_after_bed(int before, int after, int reserve, int drunk, int limit,
+                            boolean stopping, boolean nearRoll) {
+    return !stopping && !nearRoll && after > before && after > reserve && drunk <= limit;
+}

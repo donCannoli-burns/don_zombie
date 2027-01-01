@@ -131,12 +131,25 @@ boolean dz_has_pull(item it) {
     if (storage_amount(it) < 1 || !is_unrestricted(it) || item_amount(it)+equipped_amount(it)>0) return false;
     return !contains_text(","+get_property("_roninStoragePulls")+",",","+it.to_int()+",");
 }
+// The total adventure counter includes turns gained from overdrinking.
+string dz_organ_line(int turns, int full, int stomach, int drunk, int liver) {
+    string line = "Adventures " + turns + " | fullness " + full + "/" + stomach +
+        " | drunkenness " + drunk + "/" + liver;
+    if (drunk > liver) return line + " | overdrunk by " + (drunk - liver) + ", regular questing blocked";
+    return line + (drunk == liver ? " | at the drinking limit" : " | below the drinking limit");
+}
+void dz_organ_status() {
+    if (my_path() != $path[Zombie Slayer]) return;
+    print("[Don Zombie] " + dz_organ_line(my_adventures(), my_fullness(), fullness_limit(),
+        my_inebriety(), inebriety_limit()), my_inebriety() > inebriety_limit() ? "red" : "blue");
+}
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.7  |  Softcore Zombie Slayer + clan photo booth", "blue");
-    print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + " | adventures " + my_adventures());
+    print("Don Zombie 1.4.8  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    dz_organ_status();
     dz_quest_status();
     dz_war_status();
     dz_rift_status();
