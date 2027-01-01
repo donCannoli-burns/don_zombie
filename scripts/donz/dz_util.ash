@@ -3886,7 +3886,7 @@ void auto_log(string s, string color, int log_level)
 			print("[INFO] " + s, color);
 			break;
 		case 3:
-			print("[DEBUG] " + s, color);
+			print("[DEBUG] " + s, to_lower_case(color) == "red" ? "blue" : color);
 			break;
 	}
 }

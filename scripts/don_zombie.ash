@@ -20,6 +20,8 @@ import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
+import <donz/dz_medal.ash>
+import <donz/dz_finish.ash>
 import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
@@ -31,7 +33,7 @@ import <donz/dz_combat.ash>		//this file contains its own header. so it needs to
 import <autoscend/autoscend_migration.ash>
 
 import <donz/dz_acquire.ash>
-import <autoscend/auto_adventure.ash>
+import <donz/dz_adventure.ash>
 import <autoscend/auto_bedtime.ash>
 import <donz/dz_buff.ash>
 import <autoscend/auto_consume.ash>
@@ -2339,6 +2341,12 @@ void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "medal") {
+        string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
+        if (count(args) == 1 || mode == "on" || mode == "off") dz_medal_config(mode);
+        else dz_help();
+        return;
+    }
     if (cmd == "pistol") {
         string action = count(args) == 2 ? to_lower_case(args[1]) : "";
         if (count(args) == 1 || action == "donated" || action == "off") dz_pistol_config(action);

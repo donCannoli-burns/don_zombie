@@ -87,7 +87,7 @@ void dz_manual_check() {
 }
 void dz_pistol_config(string action) {
     if (action == "donated") {
-        if (!dz_can_declare_pistol()) abort("[Don Zombie] Declare a donation during a Softcore Zombie Slayer run.");
+        if (!dz_softcore_zombie()) abort("[Don Zombie] Declare a donation during a Softcore Zombie Slayer run.");
         dz_idle();
         set_property("_donZ_manualPistolScope",dz_pistol_scope());
         set_property("_manualPistolDonation",true);
@@ -146,7 +146,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.8  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.9  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -154,6 +154,7 @@ void dz_status() {
     dz_war_status();
     dz_rift_status();
     dz_cod_status();
+    dz_medal_config("");
     dz_bath_status();
     dz_train_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
@@ -181,6 +182,7 @@ void dz_help() {
     print("don_zombie pistol [donated|off]  -  show, declare or clear a manual donation. Expires at rollover or ascension.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
+    print("don_zombie medal [on|off]  -  request an on-hand Congressional Medal for this ascension. Default off.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
     print("don_zombie rift  -  show Rufus and entrance. Add free to attempt free fights now with your current gear.");
     print("don_zombie test  -  offline tests only");

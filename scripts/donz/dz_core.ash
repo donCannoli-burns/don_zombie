@@ -24,7 +24,7 @@ void dz_clear_manual_pistol() {
     remove_property("_manualPistolDonation");
     remove_property("_donZ_manualPistolScope");
 }
-boolean dz_can_declare_pistol() {
+boolean dz_softcore_zombie() {
     return my_id().to_int() > 0 && my_path() == $path[Zombie Slayer] &&
         my_class() == $class[Zombie Master] && !in_hardcore() && !get_property("kingLiberated").to_boolean();
 }
@@ -32,7 +32,7 @@ boolean dz_manual_pistol() {
     if (!get_property("_manualPistolDonation").to_boolean() || my_id().to_int() <= 0) return false;
     string scope = get_property("_donZ_manualPistolScope");
     // A raw gCLI "set" has no companion key until the first script read.
-    if (scope == "" && dz_can_declare_pistol()) {
+    if (scope == "" && dz_softcore_zombie()) {
         scope = dz_pistol_scope();
         set_property("_donZ_manualPistolScope",scope);
     }

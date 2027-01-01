@@ -10,7 +10,6 @@ import <don_zombie.ash>
 //At low max MP, important to keep MP near max, since every saucestorm (etc.) counts
 void low_mp_handler()
 {
-	auto_log_debug("Low max MP detected.", "red");
 	int MIN_USEFUL_MP = 6; //Saucestorm
 	int TARGET_MP = my_maxmp() - (my_maxmp() % MIN_USEFUL_MP);
 	acquireMP(TARGET_MP, 0);
@@ -257,7 +256,7 @@ boolean auto_pre_adventure()
 	//save some MP while buffing
 	item[int] beforeBuffs = auto_saveEquipped();
 	addToMaximize("-1000mana cost, -tie");
-	equipMaximizedGear();
+	dz_equip_adventure(true);
 
 	if(place == $location[The Smut Orc Logging Camp])
 	{
@@ -958,7 +957,7 @@ boolean auto_pre_adventure()
                 set_property(pref,"");
         }
     }
-	equipMaximizedGear();
+	dz_equip_adventure(false);
 	auto_handleRetrocape(); // has to be done after equipMaximizedGear otherwise the maximizer reconfigures it
 	auto_handleParka(); //same as retrocape above
 

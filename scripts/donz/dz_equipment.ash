@@ -1122,9 +1122,8 @@ float simValue(modifier mod)
 	return numeric_modifier("Generated:_spec", mod);
 }
 
-void equipMaximizedGear()
+void dz_equip_outfit()
 {
-	finalizeMaximize();
 	maximize(get_property("auto_maximize_current"), 2500, 0, false);
 	// below code is to help diagnose, debug and workaround the intermittent issue where the maximizer fails to equip anything in hand slots
 	// if this is confirmed as fixed by mafia devs, remove the below code.
@@ -1155,6 +1154,25 @@ void equipMaximizedGear()
 			}
 		}
 	}
+}
+
+void equipMaximizedGear()
+{
+    finalizeMaximize();
+    dz_equip_outfit();
+}
+
+void dz_equip_adventure(boolean buffing)
+{
+    finalizeMaximize();
+    string req = get_property("auto_maximize_current");
+    string goal = dz_medal_on() && dz_medal_ready() ? dz_medal_goal(req) : req;
+    if (goal != req) set_property("auto_maximize_current",goal);
+    try {
+        dz_equip_outfit();
+    } finally {
+        if (buffing && goal != req) set_property("auto_maximize_current",req);
+    }
 }
 
 void equipOverrides()

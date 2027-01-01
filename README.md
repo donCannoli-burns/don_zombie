@@ -119,6 +119,14 @@ To load a preset, free the king and finish any open encounters first. Have the C
 
 Prep spends no turns or pulls and never buys gems. If verification fails, earlier changes can remain. Inspect the sockets in relay, refresh inventory and preview again. During the run, the Maximizer considers the Codpiece when its bonuses help, subject to required quest gear and the supply list.
 
+### Congressional Medal of Insanity
+
+If the Maximizer keeps taking off your medal, run `don_zombie medal on` before resuming. Don Zombie will request it when dressing for adventures, including free tentacle fights. Bring the medal yourself. This setting never buys or pulls one.
+
+The medal needs a free accessory slot. Required gear, locked slots and explicit exclusions take priority. Special outfits, stat checks and pajamas can still change your accessories. Use `don_zombie medal` to check the setting and see whether the medal is worn, available or missing.
+
+Use `don_zombie medal off` to release the request. It also expires at your next ascension and leaves Autoscend’s accessory overrides alone.
+
 ### Model train set
 
 For up to **three hunter brains** from one hunter, aim for the hunter fight on Coal Hopper and the next combat on Trackside Diner. The hunter drops one brain and the powered Diner can copy it twice. An earlier drop can also work if no other eligible food replaces it. The planner targets hunter brains for their skill points. It treats boss brains as food only.
@@ -158,6 +166,12 @@ Equip enough accuracy and elemental weapon damage first. The script estimates a 
 ## Resuming a run
 
 Start with `don_zombie status`. It shows the current character, clan, pulls, pistol record, open Council quests and tower stage. Finish any open fight or choice in relay, then repeat your usual run command. The script can leave the Trick-or-Treating overview (choice 804) by itself.
+
+### Low HP in combat
+
+If Autoscend has tried its last attack and your HP is below 30%, Don Zombie can try **one more weapon attack**. The monster’s estimated HP must be at most 75% of the smaller HP loss from the last two consecutive weapon attacks. This rule skips hunters, bosses, Shadow Rifts and highly resistant monsters.
+
+The extra swing costs no horde, but a miss can still get you beaten up. If the fight stays open, check it in relay before resuming. If high ML keeps causing trouble, `don_zombie ml off` prevents further Blood Bath casts.
 
 ### Adventures left at bedtime
 

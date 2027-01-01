@@ -247,7 +247,9 @@ void dz_cod_status() {
     print("Codpiece bonuses | " + dz_cod_stats(gems));
 }
 """,
-'dz_combat.inc': r"""    // The deputy must be checked BEFORE the combat directive, pickpocket, free kills or damage.
+'dz_combat.inc': r"""    if (round > 0 && combat_status_check("(dzFinish)"))
+        abort("[Don Zombie] The last attack did not finish " + enemy + ". Check HP and finish in relay.");
+    // The deputy must be checked BEFORE the combat directive, pickpocket, free kills or damage.
     if (enemy.id == 1220 && !dz_done(dz_state())) {
         if (!dz_current() || get_auto_attack() != 0 || get_clan_id() != get_property("donZ_clan").to_int() || get_clan_id() <= 0)
             abort("[Don Zombie] Unsafe deputy fight. Check clan and autoattack in relay.");
@@ -293,7 +295,7 @@ void dz_clear_manual_pistol() {
     remove_property("_manualPistolDonation");
     remove_property("_donZ_manualPistolScope");
 }
-boolean dz_can_declare_pistol() {
+boolean dz_softcore_zombie() {
     return my_id().to_int() > 0 && my_path() == $path[Zombie Slayer] &&
         my_class() == $class[Zombie Master] && !in_hardcore() && !get_property("kingLiberated").to_boolean();
 }
@@ -301,7 +303,7 @@ boolean dz_manual_pistol() {
     if (!get_property("_manualPistolDonation").to_boolean() || my_id().to_int() <= 0) return false;
     string scope = get_property("_donZ_manualPistolScope");
     // A raw gCLI "set" has no companion key until the first script read.
-    if (scope == "" && dz_can_declare_pistol()) {
+    if (scope == "" && dz_softcore_zombie()) {
         scope = dz_pistol_scope();
         set_property("_donZ_manualPistolScope",scope);
     }
@@ -585,6 +587,38 @@ void dz_diner_observe(int id, string page) {
     print("[Don Zombie] Hunter brain dropped | Diner in " + distance + " train advances.", "blue");
 }
 """,
+'dz_finish.ash': r"""// At low HP Autoscend marks its last attempt, then can stop even when
+// the last two ordinary swings each took off well over the remaining HP.
+boolean dz_ordinary_target(monster enemy) {
+    return enemy.id > 0 && !enemy.boss && dz_hunter_level(enemy.id) == 0 &&
+        enemy.physical_resistance < 80 && !auto_isShadowRiftMonster(enemy);
+}
+int dz_swing_hp(string state, int id, int round) {
+    matcher mark = create_matcher("\\(dzSwing:" + id + ":" + round + ":(\\d+)\\)",state);
+    return find(mark) ? group(mark,1).to_int() : 0;
+}
+boolean dz_close_finish(string state, string actions, int id, int round, int hp) {
+    if (round < 2 || hp <= 0 || !contains_text(state,"(last attempt)") || contains_text(state,"(dzFinish)") ||
+        !ends_with(actions,"attack;attack;")) return false;
+    int before = dz_swing_hp(state,id,round-2);
+    int last = dz_swing_hp(state,id,round-1);
+    // HP deltas include passive damage. Discount both samples by 25%.
+    return hp <= 0.75 * min(before-last,last-hp);
+}
+""",
+'dz_kill.inc': r"""    boolean track = dz_current() && in_zombieSlayer() && my_hp() > 0 && my_hp() * 10 < my_maxhp() * 6 &&
+        round < defaultRoundLimit() && my_location() != $location[The Slime Tube] && dz_ordinary_target(enemy);
+    if (track && my_hp() * 10 < my_maxhp() * 3 &&
+        dz_close_finish(get_property("_auto_combatState"),get_property("_lastCombatActions"),enemy.id,round,monster_hp()) &&
+        !canSurvive(2.5)) {
+        combat_status_add("dzFinish");
+        print("[Don Zombie] One last attack against " + enemy + " at " + monster_hp() + " estimated HP.", "blue");
+        return "attack with weapon";
+    }
+    retval = auto_combatDefaultStage5(round, enemy, text);
+    if (track && retval == "attack with weapon" && monster_hp() > 0)
+        combat_status_add("dzSwing:" + enemy.id + ":" + round + ":" + monster_hp());
+""",
 'dz_loop.inc': r"""    // Keep a stalled task list separate from a normal bedtime. A consumable
     // can restore playable turns even after the task loop has ended.
     int lastResume = -1;
@@ -613,6 +647,12 @@ void dz_diner_observe(int id, string page) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "medal") {
+        string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
+        if (count(args) == 1 || mode == "on" || mode == "off") dz_medal_config(mode);
+        else dz_help();
+        return;
+    }
     if (cmd == "pistol") {
         string action = count(args) == 2 ? to_lower_case(args[1]) : "";
         if (count(args) == 1 || action == "donated" || action == "off") dz_pistol_config(action);
@@ -692,6 +732,49 @@ void dz_diner_observe(int id, string page) {
         return;
     default: dz_help(); return;
     }
+}
+""",
+'dz_medal.ash': r"""// Optional adventuring accessory. Never change Autoscend's shared overrides.
+boolean dz_medal_on() {
+    return get_property("donZ_medalRun") == dz_run_key() && dz_softcore_zombie();
+}
+boolean dz_medal_ready() {
+    item medal = $item[Congressional Medal of Insanity];
+    return (have_equipped(medal) || item_amount(medal) > 0) && auto_can_equip(medal);
+}
+void dz_medal_config(string mode) {
+    if (mode == "on") {
+        if (!dz_softcore_zombie()) abort("[Don Zombie] Enable the medal during a Softcore Zombie Slayer run.");
+        set_property("donZ_medalRun",dz_run_key());
+    } else if (mode == "off") remove_property("donZ_medalRun");
+    item medal = $item[Congressional Medal of Insanity];
+    string state = have_equipped(medal) ? "worn" : item_amount(medal) < 1 ? "not on hand" :
+        dz_medal_ready() ? "in inventory" : "cannot equip yet";
+    print("[Don Zombie] " + medal + " | " + (dz_medal_on() ? "on for this ascension" : "off") + " | " + state);
+}
+
+// Inspect the complete request, including any queued +equip terms. A slot
+// exclusion keeps its current item, so it also consumes one accessory slot.
+string dz_medal_goal(string req) {
+    item medal = $item[Congressional Medal of Insanity];
+    int free = 3;
+    boolean [string] locked;
+    foreach i,part in split_string(req,",") {
+        string term = to_lower_case(dz_trim(part));
+        if (term == "-acc" || term == "-accessory" || term == "-accessories" ||
+            starts_with(term,"+outfit ") || starts_with(term,"outfit ")) return req;
+        if ($strings[-acc1,-acc2,-acc3] contains term) {
+            if (!locked[term]) free--;
+            locked[term] = true;
+        }
+        matcher equipTerm = create_matcher("^([+-]?)equip\\s+(.+)$",term);
+        if (!find(equipTerm)) continue;
+        item it = to_item(group(equipTerm,2));
+        if (it == medal) return req;
+        if (group(equipTerm,1) != "-" && it.to_slot() == $slot[acc1]) free--;
+    }
+    if (free < 1) return req;
+    return req + (req == "" || ends_with(req,",") ? "" : ",") + "+equip " + medal;
 }
 """,
 'dz_ml.ash': r"""// Called through Autoscend's ML provider, never as a general mood or MP burn.
@@ -1498,7 +1581,32 @@ void dz_tests() {
     dz_expect(!dz_resume_after_bed(22,22,2,4,4,false,false),"do not retry unchanged bedtime");
     dz_expect(contains_text(dz_organ_line(22,20,20,8,4),"overdrunk by 4"),"display blocked nightcap adventures");
     dz_expect(!contains_text(dz_organ_line(22,15,20,4,4),"overdrunk"),"at drinking limit may still adventure");
-    print("[Don Zombie] PASS. All 166 offline checks passed.", "green");
+    string pin = "+equip Congressional Medal of Insanity";
+    string gear = "5item,+equip spring shoes,+equip Everfull Dart Holster,-off-hand,1hand";
+    dz_expect(dz_medal_goal(gear) == gear + "," + pin,"available third accessory beside the supply list");
+    dz_expect(dz_medal_goal(gear + "," + pin) == gear + "," + pin,"medal already requested");
+    dz_expect(dz_medal_goal(gear + ",+equip The Eternity Codpiece") == gear + ",+equip The Eternity Codpiece","all three accessories required");
+    dz_expect(dz_medal_goal(gear + ",-acc1") == gear + ",-acc1","fixed accessory and two queued accessories");
+    dz_expect(dz_medal_goal("item,-acc1,-acc2,-acc3") == "item,-acc1,-acc2,-acc3","locked accessory slots");
+    dz_expect(dz_medal_goal("item,-equip congressional medal of insanity") == "item,-equip congressional medal of insanity","explicit medal exclusion");
+    dz_expect(dz_medal_goal("+outfit Frat Warrior Fatigues") == "+outfit Frat Warrior Fatigues","explicit outfit request");
+    dz_expect(dz_medal_goal("item,-equip spring shoes,") == "item,-equip spring shoes," + pin,"negative equipment term");
+    dz_expect(dz_ordinary_target($monster[Eldritch Tentacle]) && dz_ordinary_target($monster[eXtreme Orcish snowboarder]),"ordinary melee candidates");
+    dz_expect(!dz_ordinary_target($monster[none]) && !dz_ordinary_target($monster[Groar]) && !dz_ordinary_target($monster[shadow slab]),"unknown, boss and Rift guards");
+    dz_expect(!dz_ordinary_target(to_monster(1220)) && !dz_ordinary_target(to_monster(1214)) && !dz_ordinary_target(to_monster(1227)),"no extra swing on hunters");
+    string swings = "(dzSwing:1974:5:186)(last attempt)(dzSwing:1974:6:108)";
+    string attacks = "sk12012;attack;attack;attack;attack;";
+    dz_expect(dz_close_finish(swings,attacks,1974,7,32),"tentacle within one ordinary attack");
+    dz_expect(!dz_close_finish(swings+"(dzFinish)",attacks,1974,7,32),"only one extra swing");
+    dz_expect(!dz_close_finish(swings,attacks,1974,7,0) && !dz_close_finish(swings,attacks,1974,7,-1),"invalid monster HP");
+    dz_expect(!dz_close_finish(swings,attacks,1974,7,55),"leave a damage margin");
+    dz_expect(!dz_close_finish(swings,attacks,1974,8,20) && !dz_close_finish(swings,attacks,1154,7,20),"stale fight or round");
+    dz_expect(!dz_close_finish(swings,"sk12012;attack;",1974,7,32) && !dz_close_finish(swings,attacks+"it7383;",1974,7,32),"two consecutive weapon actions required");
+    dz_expect(!dz_close_finish("(last attempt)(dzSwing:1974:6:108)",attacks,1974,7,32),"insufficient history");
+    dz_expect(!dz_close_finish("(dzSwing:1974:5:186)(dzSwing:1974:6:108)",attacks,1974,7,32),"normal combat stays in Autoscend");
+    dz_expect(!dz_close_finish("(last attempt)(dzSwing:1:6:145)(dzSwing:1:7:138)",attacks,1,8,131),"low damage is not a near win");
+    dz_expect(!dz_close_finish("(last attempt)(dzSwing:1:6:145)(dzSwing:1:7:145)",attacks,1,8,20),"one large hit after a miss");
+    print("[Don Zombie] PASS. All 187 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1584,7 +1692,7 @@ void dz_manual_check() {
 }
 void dz_pistol_config(string action) {
     if (action == "donated") {
-        if (!dz_can_declare_pistol()) abort("[Don Zombie] Declare a donation during a Softcore Zombie Slayer run.");
+        if (!dz_softcore_zombie()) abort("[Don Zombie] Declare a donation during a Softcore Zombie Slayer run.");
         dz_idle();
         set_property("_donZ_manualPistolScope",dz_pistol_scope());
         set_property("_manualPistolDonation",true);
@@ -1643,7 +1751,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.8  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.9  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -1651,6 +1759,7 @@ void dz_status() {
     dz_war_status();
     dz_rift_status();
     dz_cod_status();
+    dz_medal_config("");
     dz_bath_status();
     dz_train_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
@@ -1678,6 +1787,7 @@ void dz_help() {
     print("don_zombie pistol [donated|off]  -  show, declare or clear a manual donation. Expires at rollover or ascension.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
+    print("don_zombie medal [on|off]  -  request an on-hand Congressional Medal for this ascension. Default off.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
     print("don_zombie rift  -  show Rufus and entrance. Add free to attempt free fights now with your current gear.");
     print("don_zombie test  -  offline tests only");
@@ -2101,6 +2211,8 @@ import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_cod.ash>
+import <donz/dz_medal.ash>
+import <donz/dz_finish.ash>
 import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
@@ -2133,6 +2245,30 @@ boolean candyBlock() { return dz_candy_block(); }
     for term in ['statement,0,0,true,true','maximizerStatement,true','to_max, false']:
         arg, args = term.split(',',1)
         equipment=once(equipment,'maximize('+term+')','maximize(dz_gear_max('+arg+'),'+args+')')
+    # Use the medal for buffing and adventuring without making it a global
+    # maximizer goal. Only the final pass carries its request into post_adv.
+    equipment=once(equipment,'void equipMaximizedGear()\n{\n\tfinalizeMaximize();',"""void dz_equip_outfit()
+{""")
+    equipment=once(equipment,'void equipOverrides()',"""void equipMaximizedGear()
+{
+    finalizeMaximize();
+    dz_equip_outfit();
+}
+
+void dz_equip_adventure(boolean buffing)
+{
+    finalizeMaximize();
+    string req = get_property("auto_maximize_current");
+    string goal = dz_medal_on() && dz_medal_ready() ? dz_medal_goal(req) : req;
+    if (goal != req) set_property("auto_maximize_current",goal);
+    try {
+        dz_equip_outfit();
+    } finally {
+        if (buffing && goal != req) set_property("auto_maximize_current",req);
+    }
+}
+
+void equipOverrides()""")
     replace_module(p,'equipment',equipment)
     p='autoscend/auto_util.ash'
     util=read(p)
@@ -2140,6 +2276,7 @@ boolean candyBlock() { return dz_candy_block(); }
     for params in ['boolean simulate','int maxPrice, int priceLevel, boolean simulate','int maxPrice, int priceLevel, boolean simulate, boolean includeEquip']:
         at='autoMaximize(string req, '+params+')\n{'
         util=once(util,at,at+'\n\treq = dz_cod_max(req);')
+    util=once(util,'print("[DEBUG] " + s, color);','print("[DEBUG] " + s, to_lower_case(color) == "red" ? "blue" : color);')
     replace_module(p,'util',util)
     p='autoscend/combat/auto_combat.ash'
     combat=read(p)
@@ -2149,7 +2286,14 @@ boolean candyBlock() { return dz_candy_block(); }
         abort("[Don Zombie] Unexpected Rift enemy " + enemy + ". Finish in relay. No automatic Bilious Burst.");''')
     at='set_property("auto_diag_round", round);'
     combat=once(combat,at,at+'\n'+SRC['dz_combat.inc'])
+    at='\tretval = auto_combatDefaultStage5(round, enemy, text);'
+    combat=once(combat,at,SRC['dz_kill.inc'].rstrip())
     replace_module(p,'combat',combat)
+    # Free fights such as the scientist's tentacle call pre_adv by name.
+    p='autoscend/auto_adventure.ash'
+    adventure=once(read(p),'cli_execute("auto_pre_adv");',
+        'if (!cli_execute("call donz/dz_pre.ash")) abort("[Don Zombie] Preparation failed before " + loc + ".");')
+    replace_module(p,'adventure','\n'.join(line.rstrip() for line in adventure.splitlines()).rstrip()+'\n')
     # The stock dispatcher checks have_skill before equipping conditional skill gear.
     # Route Bloodbathed through this companion.
     p='autoscend/auto_buff.ash'
@@ -2222,6 +2366,10 @@ boolean candyBlock() { return dz_candy_block(); }
     replace_module(p,'tower',tower)
     pre=read('autoscend/auto_pre_adv.ash')
     pre=once(pre,'import<autoscend.ash>','import <don_zombie.ash>')
+    pre=once(pre,'\tauto_log_debug("Low max MP detected.", "red");\n','')
+    pre=once(pre,'addToMaximize("-1000mana cost, -tie");\n\tequipMaximizedGear();',
+             'addToMaximize("-1000mana cost, -tie");\n\tdz_equip_adventure(true);')
+    pre=once(pre,'\tequipMaximizedGear();','\tdz_equip_adventure(false);')
     at='auto_MaxMLToCap(auto_convertDesiredML(150), false);'
     pre=once(pre,at,'''// Avoid starting a +combat effect when chasing a noncombat.
         dz_bath_skip = forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0);
