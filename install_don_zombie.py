@@ -359,6 +359,16 @@ void dz_cod_status() {
         if (kill == "") abort("[Don Zombie] No reliable hunter attack. Finish in relay.");
         return kill;
     }
+    if (dz_grove_club && round == 0 && my_location() == $location[Whitey's Grove] &&
+        get_property("auto_combatDirective") == "" && have_equipped($item[legendary seal-clubbing club]) &&
+        get_property("_clubEmBattlefieldUsed").to_int() < 5 && combat_skill_available($skill[Club 'Em Across the Battlefield]) &&
+        canUse($skill[Club 'Em Across the Battlefield],true)) {
+        monster target = dz_grove_victim(enemy,item_amount($item[bird rib]) > 0,item_amount($item[lion oil]) > 0);
+        if (target != $monster[none]) {
+            set_property("choiceAdventure1589","1&victim=" + target.id);
+            return useSkill($skill[Club 'Em Across the Battlefield],true);
+        }
+    }
 """,
 'dz_core.ash': r"""// Don Zombie | Shared state. No adventure or network actions at import.
 string dz_run_key() {
@@ -1042,6 +1052,215 @@ void dz_bath_config(string setting) {
     }
 
 """,
+'dz_palindome.ash': r"""// The normal Palindome task still collects photographs and Volume I.
+// Once the shelves are ready, route from the quest log and real ingredients.
+boolean dz_photos_ready() {
+    if (!hasILoveMeVolI()) return false;
+    foreach id in $ints[2259,7264,7263,7265] if (item_amount(to_item(id)) < 1) return false;
+    return true;
+}
+boolean dz_have_gem() {
+    return item_amount($item[Mega Gem]) + equipped_amount($item[Mega Gem]) > 0;
+}
+string dz_stew_stock() {
+    string line = "[Don Zombie] Mega Gem | " + get_property("questL11Palindome");
+    foreach it in $items[bird rib,lion oil,wet stew,stunt nuts,wet stunt nut stew,Mega Gem]
+        line += " | " + it + " " + (item_amount(it) + equipped_amount(it));
+    return line;
+}
+void dz_stew_stop(string reason) {
+    print(dz_stew_stock(),"red");
+    abort("[Don Zombie] " + reason + " Check the Palindome and inventory before resuming.");
+}
+// A finished bowl is a quest item. Never try to pull it or farm it as a drop.
+string dz_stew_plan(boolean [item] have, boolean [item] pull, int left) {
+    if (have[$item[Mega Gem]]) return "boss";
+    if (have[$item[wet stunt nut stew]]) return "deliver";
+    if (have[$item[wet stew]] && have[$item[stunt nuts]]) return "finish stew";
+    if (!have[$item[wet stew]]) {
+        if (have[$item[bird rib]] && have[$item[lion oil]]) return "cook base";
+        if (left > 0 && pull[$item[wet stew]]) return "pull base";
+        // A single remaining pull can avoid the whole Palindome detour for nuts.
+        if (left == 1 && !have[$item[stunt nuts]] && pull[$item[stunt nuts]] &&
+            !have[$item[bird rib]] && !have[$item[lion oil]]) return "pull nuts";
+        if (left > 0 && !have[$item[bird rib]] && pull[$item[bird rib]]) return "pull rib";
+        if (left > 0 && !have[$item[lion oil]] && pull[$item[lion oil]]) return "pull oil";
+        return "grove";
+    }
+    if (left > 0 && pull[$item[stunt nuts]]) return "pull nuts";
+    return "nuts";
+}
+boolean [item] dz_stew_attempted;
+string dz_stew_next() {
+    boolean [item] have;
+    boolean [item] pull;
+    int left = can_interact() ? 0 : pulls_remaining();
+    foreach it in $items[wet stew,stunt nuts,bird rib,lion oil,wet stunt nut stew,Mega Gem] {
+        have[it] = item_amount(it) > 0;
+        if (left > 0 && !have[it] && !dz_stew_attempted[it] && it.tradeable && storage_amount(it) > 0)
+            pull[it] = canPull(it) && auto_is_valid(it);
+    }
+    have[$item[Mega Gem]] = dz_have_gem();
+    return dz_stew_plan(have,pull,left);
+}
+boolean dz_stew_cook(item a, item b, item product) {
+    if (item_amount(a) < 1 || item_amount(b) < 1 || item_amount(product) > 0)
+        dz_stew_stop("Unexpected ingredients for " + product + ".");
+    print("[Don Zombie] Cooking " + a + " + " + b + " for " + product + ".", "blue");
+    autoCraft("cook",1,a,b);
+    if (item_amount(product) < 1) dz_stew_stop("Could not confirm cooking " + product + ".");
+    return true;
+}
+boolean dz_stew_pull(item it) {
+    dz_stew_attempted[it] = true;
+    pullXWhenHaveY(it,1,0);
+    if (item_amount(it) > 0) return true;
+    print("[Don Zombie] Could not pull " + it + ". Rechecking the recipe.", "blue");
+    return false;
+}
+// Choose the other monster when this fight can already supply one ingredient.
+// Never spend Club Across on a wanderer, or on a fight for the last needed drop.
+monster dz_grove_victim(monster enemy, boolean rib, boolean oil) {
+    if (!($monsters[white lion,whitesnake,white chocolate golem,Knight in White Satin] contains enemy))
+        return $monster[none];
+    if (!rib && enemy != $monster[whitesnake]) return $monster[whitesnake];
+    if (!oil && enemy != $monster[white lion]) return $monster[white lion];
+    return $monster[none];
+}
+boolean dz_grove_club = false;
+int dz_ingredient_tries = 0;
+string dz_ingredient_goal = "";
+boolean dz_stew_farm(boolean grove) {
+    location place = grove ? $location[Whitey's Grove] : $location[Inside the Palindome];
+    phylum kind = grove ? $phylum[beast] : $phylum[dude];
+    if (get_property("screechCombats").to_int() > 0 && is_banished(kind)) {
+        set_property("screechDelay",kind);
+        return false;
+    }
+    string goal = "stunt nuts";
+    if (grove) goal = item_amount($item[bird rib]) > 0 ? "lion oil" :
+        item_amount($item[lion oil]) > 0 ? "bird rib" : "bird rib and lion oil";
+    if (dz_ingredient_goal != goal) {
+        dz_ingredient_goal = goal;
+        dz_ingredient_tries = 0;
+    }
+    if (dz_ingredient_tries >= 8) dz_stew_stop("Eight attempts without " + goal + " at " + place + ".");
+    print("[Don Zombie] Looking for " + goal + " at " + place + " (" + (dz_ingredient_tries+1) + "/8).", "blue");
+    equipBaseline();
+    if (!grove && !autoEquip($slot[acc3],$item[486])) dz_stew_stop("Could not request the Talisman.");
+    item club = $item[legendary seal-clubbing club];
+    boolean useClub = grove && (item_amount(club) > 0 || have_equipped(club)) &&
+        auto_clubEmAcrossTheBattlefieldsRemaining() > 0 && autoEquip($slot[weapon],club);
+    addToMaximize("5item");
+    providePlusCombat(15,place,false);
+    dz_guard();
+    dz_idle();
+    if (!auto_unreservedAdvRemaining() || almostRollover()) return false;
+    string old = get_property("choiceAdventure1589");
+    boolean acted;
+    try {
+        dz_grove_club = useClub;
+        dz_ingredient_tries++;
+        acted = autoAdv(1,place);
+    } finally {
+        dz_grove_club = false;
+        if (get_property("choiceAdventure1589") != old) set_property("choiceAdventure1589",old);
+    }
+    dz_idle();
+    if (!acted) dz_stew_stop("Could not adventure at " + place + " for " + goal + ".");
+    return true;
+}
+void dz_wear_talisman() {
+    if (!have_equipped($item[486]) && (!equip($slot[acc3],$item[486]) || !have_equipped($item[486])))
+        dz_stew_stop("Could not equip the Talisman.");
+}
+boolean dz_pal_photos() {
+    useILoveMeVolI();
+    dz_wear_talisman();
+    visit_url("place.php?whichplace=palindome&action=pal_drlabel");
+    if (!handling_choice() || last_choice() != 872) dz_stew_stop("Expected Dr. Awkward's photo shelves.");
+    run_choice(1,"photo1=2259&photo2=7264&photo3=7263&photo4=7265");
+    dz_idle();
+    if (internalQuestStatus("questL11Palindome") < 1) dz_stew_stop("Could not confirm the photographs.");
+    return true;
+}
+boolean dz_meet_alarm(int stage) {
+    if (stage == 1) {
+        if (item_amount($item[7270]) == 0 || !use(1,$item[7270])) dz_stew_stop("Could not read Volume II.");
+        set_property("_auto_forcePokefamRestore",true);
+        acquireHP();
+    }
+    dz_wear_talisman();
+    dz_idle();
+    visit_url("place.php?whichplace=palindome&action=pal_mrlabel");
+    dz_idle();
+    if (dz_have_gem()) {
+        print("[Don Zombie] Mr. Alarm gave us the Mega Gem. Ready for Dr. Awkward.", "green");
+        return true;
+    }
+    if (stage < 3 && internalQuestStatus("questL11Palindome") >= 3) return true;
+    dz_stew_stop(stage < 3 ? "Mr. Alarm did not request the stew." : "Mr. Alarm did not give us the Mega Gem.");
+    return false;
+}
+// Dispatch the boss without re-entering Autoscend's ingredient and photo loops.
+// The bypass helper checks the actual gear again after dz_pre has maximized.
+boolean dz_pal_boss() {
+    if (!autoEquip($slot[acc2],$item[Mega Gem]) || !autoEquip($slot[acc3],$item[486]))
+        dz_stew_stop("Could not request both accessories for Dr. Awkward.");
+    string [int] pages;
+    int option = random(3) + 1;
+    pages[0] = "place.php?whichplace=palindome&action=pal_drlabel";
+    pages[1] = "choice.php?pwd&whichchoice=131&option=" + option;
+    string prior = get_property("choiceAdventure131");
+    try {
+        set_property("choiceAdventure131",option);
+        set_property("auto_nextEncounter","Dr. Awkward");
+        autoAdvBypass(0,pages,$location[Noob Cave],"");
+    } finally {
+        set_property("choiceAdventure131",prior);
+        set_property("auto_nextEncounter","");
+    }
+    dz_idle();
+    if (internalQuestStatus("questL11Palindome") <= 5 && item_amount($item[2268]) < 1)
+        dz_stew_stop("Could not confirm Dr. Awkward's defeat.");
+    return true;
+}
+boolean dz_palindome() {
+    int stage = internalQuestStatus("questL11Palindome");
+    if (stage < 0 || stage > 5 || !possessEquipment($item[486])) return false;
+    if (!auto_unreservedAdvRemaining() || get_property("_auto_doneToday").to_boolean() ||
+        my_inebriety() > inebriety_limit() || almostRollover()) return false;
+    dz_guard();
+    dz_idle();
+    if (stage == 0) return dz_photos_ready() ? dz_pal_photos() : L11_palindome();
+    if (stage < 3 && !dz_have_gem()) return dz_meet_alarm(stage);
+    // Never farm another bowl against a stale delivery or boss flag.
+    if (!dz_have_gem() && (stage == 5 || (stage == 4 && item_amount($item[wet stunt nut stew]) == 0))) {
+        cli_execute("refresh inventory");
+        if (stage == 5 && !dz_have_gem()) dz_stew_stop("The quest requires the Mega Gem but it is missing.");
+        if (!dz_have_gem() && item_amount($item[wet stunt nut stew]) == 0)
+            dz_stew_stop("The quest says to deliver the stew but it is missing.");
+    }
+    // Re-evaluate after each action. A failed storage request is excluded for this run.
+    while (true) {
+        string plan = dz_stew_next();
+        switch (plan) {
+            case "boss": return dz_pal_boss();
+            case "deliver": return dz_meet_alarm(stage);
+            case "cook base": return dz_stew_cook($item[bird rib],$item[lion oil],$item[wet stew]);
+            case "finish stew": return dz_stew_cook($item[wet stew],$item[stunt nuts],$item[wet stunt nut stew]);
+            case "pull base": if (dz_stew_pull($item[wet stew])) return true; break;
+            case "pull nuts": if (dz_stew_pull($item[stunt nuts])) return true; break;
+            case "pull rib": if (dz_stew_pull($item[bird rib])) return true; break;
+            case "pull oil": if (dz_stew_pull($item[lion oil])) return true; break;
+            case "grove": return dz_stew_farm(true);
+            case "nuts": return dz_stew_farm(false);
+            default: dz_stew_stop("Unexpected recipe state."); return false;
+        }
+    }
+    return false;
+}
+""",
 'dz_prep.ash': r"""// Inspect Mafia's five real socket slots and verify the same state in choice
 // 1588. Never ask retrieve_item or the maximizer to obtain a gem.
 boolean dz_cod_page(string page) {
@@ -1307,6 +1526,7 @@ void dz_quest_status() {
         print("[Don Zombie] Diary " + item_amount($item[2044]) + " | Shen charm " + item_amount($item[7178]) +
             " | Ron charm " + item_amount($item[7186]) + " | Talisman " +
             (item_amount($item[486]) + equipped_amount($item[486],true)) + " | in closet " + closet_amount($item[486]));
+        if (internalQuestStatus("questL11Palindome") >= 1) print(dz_stew_stock());
         if (dz_diary_gap()) print(dz_diary_checked ?
             "[Don Zombie] Copperhead progress still missing. Check the diary and quest log in relay before resuming." :
             "[Don Zombie] Missing Copperhead progress. Run will check the quest log and reread the diary if needed.", "blue");
@@ -1815,7 +2035,47 @@ void dz_tests() {
     dz_expect(dz_bells_value('<div id="hb" data-value="125">') == 125 && dz_bells_target(125) == 13,"preserve selected demon");
     dz_expect(dz_bells_target(0) == 8 && dz_bells_target(15) == 15,"silent demon and active Muscle");
     dz_expect(dz_bells_target(dz_bells_value("missing")) == -1 && dz_bells_value('<div id="hb" data-value="128">') == -1,"reject unreadable Choir settings");
-    print("[Don Zombie] PASS. All 216 offline checks passed.", "green");
+    boolean [item] pantry;
+    boolean [item] store;
+    dz_expect(dz_stew_plan(pantry,store,12) == "grove","unstocked Softcore can use Whitey's with pulls left");
+    store[$item[wet stew]] = true;
+    store[$item[stunt nuts]] = true;
+    dz_expect(dz_stew_plan(pantry,store,0) == "grove","no pulls left");
+    dz_expect(dz_stew_plan(pantry,store,1) == "pull base","one pull saves both base drops");
+    pantry[$item[bird rib]] = true;
+    pantry[$item[lion oil]] = true;
+    dz_expect(dz_stew_plan(pantry,store,3) == "cook base","cook owned ingredients before pulling");
+    pantry[$item[wet stew]] = true;
+    dz_expect(dz_stew_plan(pantry,store,1) == "pull nuts","only pull missing nuts");
+    dz_expect(dz_stew_plan(pantry,store,0) == "nuts","only farm missing nuts");
+    pantry[$item[stunt nuts]] = true;
+    dz_expect(dz_stew_plan(pantry,store,2) == "finish stew","cook final bowl directly");
+    pantry[$item[wet stunt nut stew]] = true;
+    dz_expect(dz_stew_plan(pantry,store,0) == "deliver","use completed stew first");
+    pantry[$item[Mega Gem]] = true;
+    dz_expect(dz_stew_plan(pantry,store,0) == "boss","never cook a second bowl for the boss");
+    clear(pantry);
+    store[$item[wet stew]] = false;
+    store[$item[lion oil]] = true;
+    store[$item[bird rib]] = true;
+    dz_expect(dz_stew_plan(pantry,store,1) == "pull nuts","use last pull to skip a second zone");
+    pantry[$item[bird rib]] = true;
+    dz_expect(dz_stew_plan(pantry,store,1) == "pull oil","oil completes base");
+    pantry[$item[bird rib]] = false;
+    pantry[$item[lion oil]] = true;
+    dz_expect(dz_stew_plan(pantry,store,1) == "pull rib","rib completes base");
+    clear(store);
+    dz_expect(dz_stew_plan(pantry,store,8) == "grove","missing ingredient despite spare pulls");
+    pantry[$item[wet stew]] = true;
+    dz_expect(dz_stew_plan(pantry,store,8) == "nuts","wet stew skips Grove even with no nuts in storage");
+    dz_expect(dz_grove_victim($monster[white lion],false,false) == $monster[whitesnake],"club lion into snake");
+    dz_expect(dz_grove_victim($monster[whitesnake],false,false) == $monster[white lion],"club snake into lion");
+    dz_expect(dz_grove_victim($monster[white lion],true,false) == $monster[none],"save charge on final target");
+    dz_expect(dz_grove_victim($monster[white chocolate golem],true,false) == $monster[white lion],"missing oil only");
+    dz_expect(dz_grove_victim($monster[Knight in White Satin],false,true) == $monster[whitesnake],"missing rib only");
+    dz_expect(dz_grove_victim(to_monster(1220),false,false) == $monster[none],"never club a deputy");
+    dz_expect(dz_grove_victim($monster[white chocolate golem],true,true) == $monster[none],"save charge with both ingredients");
+    print("[Don Zombie] PASS. All 237 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1960,7 +2220,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.11  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.12  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -1983,7 +2243,7 @@ void dz_status() {
     print("Opening candidates in storage, in priority order (up to three on day one)");
     foreach i,it in dz_openers() if (dz_has_pull(it)) print("  " + it);
     print("Quest stock in Hagnk's. The route checks needs as you play.");
-    foreach it in $items[smut orc keepsake box, pick-o-matic lockpicks, ring of detect boring doors, eleven-foot pole, goat cheese, wet stew, drum machine, killing jar, stone wool, book of matches, mohawk wig, star chart]
+    foreach it in $items[smut orc keepsake box, pick-o-matic lockpicks, ring of detect boring doors, eleven-foot pole, goat cheese, wet stew, stunt nuts, bird rib, lion oil, drum machine, killing jar, stone wool, book of matches, mohawk wig, star chart]
         print("  " + it + " = " + storage_amount(it));
     print("don_zombie run  |  don_zombie run pm  |  don_zombie help");
 }
@@ -2429,6 +2689,7 @@ import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
+import <donz/dz_palindome.ash>
 import <donz/dz_progress.ash>
 import <donz/dz_slope.ash>
 import <donz/dz_prep.ash>
@@ -2511,6 +2772,11 @@ void equipOverrides()""")
     p='autoscend/auto_adventure.ash'
     adventure=once(read(p),'cli_execute("auto_pre_adv");',
         'if (!cli_execute("call donz/dz_pre.ash")) abort("[Don Zombie] Preparation failed before " + loc + ".");')
+    at = 'if (!cli_execute("call donz/dz_pre.ash")) abort("[Don Zombie] Preparation failed before " + loc + ".");'
+    adventure=once(adventure,at,at+"""
+    if (count(url) > 0 && contains_text(url[0],"action=pal_drlabel") &&
+        (!have_equipped($item[486]) || !have_equipped($item[Mega Gem])))
+        abort("[Don Zombie] Dr. Awkward needs both the Talisman and the Mega Gem. Check your accessory overrides.");""")
     replace_module(p,'adventure','\n'.join(line.rstrip() for line in adventure.splitlines()).rstrip()+'\n')
     # The stock dispatcher checks have_skill before equipping conditional skill gear.
     # Route Bloodbathed through this companion.
@@ -2648,7 +2914,7 @@ void equipOverrides()""")
     main=once(main,'foreach i,task_function,condition_function in task_order[task_path]',
         'boolean dz_checked_war = false;\n\tstring [int,string] tasks = dz_train_tasks(task_order[task_path],dz_train_phase());\n\tforeach i,task_function,condition_function in tasks')
     main=once(main,'boolean result = call boolean task_function();',
-        'if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;\n            if (task_function == "L12_islandWar") dz_checked_war = true;\n            if (task_function == "L11_shenStartQuest") dz_check_diary();\n            boolean result = call boolean task_function();')
+        'if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;\n            if (task_function == "L12_islandWar") dz_checked_war = true;\n            if (task_function == "L11_shenStartQuest") dz_check_diary();\n            if (task_function == "L11_palindome") {\n                if (dz_palindome()) return true;\n                continue;\n            }\n            boolean result = call boolean task_function();')
     # Only recover if every normal task declined. Keep upstream task data intact.
     at='return false;\n}\n\nboolean doTasks()'
     main=once(main,at,at.replace('return false;', 'return dz_checked_war && dz_war_recover();'))

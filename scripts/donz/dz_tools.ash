@@ -146,7 +146,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.11  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.12  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -169,7 +169,7 @@ void dz_status() {
     print("Opening candidates in storage, in priority order (up to three on day one)");
     foreach i,it in dz_openers() if (dz_has_pull(it)) print("  " + it);
     print("Quest stock in Hagnk's. The route checks needs as you play.");
-    foreach it in $items[smut orc keepsake box, pick-o-matic lockpicks, ring of detect boring doors, eleven-foot pole, goat cheese, wet stew, drum machine, killing jar, stone wool, book of matches, mohawk wig, star chart]
+    foreach it in $items[smut orc keepsake box, pick-o-matic lockpicks, ring of detect boring doors, eleven-foot pole, goat cheese, wet stew, stunt nuts, bird rib, lion oil, drum machine, killing jar, stone wool, book of matches, mohawk wig, star chart]
         print("  " + it + " = " + storage_amount(it));
     print("don_zombie run  |  don_zombie run pm  |  don_zombie help");
 }

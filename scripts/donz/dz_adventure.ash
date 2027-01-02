@@ -104,6 +104,9 @@ boolean autoAdvBypass(int urlGetFlags, string[int] url, location loc, string opt
 
 	set_property("nextAdventure", loc);
 	if (!cli_execute("call donz/dz_pre.ash")) abort("[Don Zombie] Preparation failed before " + loc + ".");
+    if (count(url) > 0 && contains_text(url[0],"action=pal_drlabel") &&
+        (!have_equipped($item[486]) || !have_equipped($item[Mega Gem])))
+        abort("[Don Zombie] Dr. Awkward needs both the Talisman and the Mega Gem. Check your accessory overrides.");
 	remove_property("_auto_combatState");
 	set_property("auto_diag_round", 0);
 

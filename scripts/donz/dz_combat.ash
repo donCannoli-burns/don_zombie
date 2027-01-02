@@ -133,6 +133,16 @@ string auto_combatHandler(int round, monster enemy, string text)
         if (kill == "") abort("[Don Zombie] No reliable hunter attack. Finish in relay.");
         return kill;
     }
+    if (dz_grove_club && round == 0 && my_location() == $location[Whitey's Grove] &&
+        get_property("auto_combatDirective") == "" && have_equipped($item[legendary seal-clubbing club]) &&
+        get_property("_clubEmBattlefieldUsed").to_int() < 5 && combat_skill_available($skill[Club 'Em Across the Battlefield]) &&
+        canUse($skill[Club 'Em Across the Battlefield],true)) {
+        monster target = dz_grove_victim(enemy,item_amount($item[bird rib]) > 0,item_amount($item[lion oil]) > 0);
+        if (target != $monster[none]) {
+            set_property("choiceAdventure1589","1&victim=" + target.id);
+            return useSkill($skill[Club 'Em Across the Battlefield],true);
+        }
+    }
 
 
 	if(in_ocrs())

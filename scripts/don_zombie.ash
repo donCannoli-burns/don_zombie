@@ -27,6 +27,7 @@ import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
 import <donz/dz_candy.ash>
 import <donz/dz_war.ash>
+import <donz/dz_palindome.ash>
 import <donz/dz_progress.ash>
 import <donz/dz_slope.ash>
 import <donz/dz_prep.ash>
@@ -1888,6 +1889,10 @@ boolean process_tasks()
 			if (task_function == "LX_setWorkshed" && dz_train_hold_shed()) continue;
             if (task_function == "L12_islandWar") dz_checked_war = true;
             if (task_function == "L11_shenStartQuest") dz_check_diary();
+            if (task_function == "L11_palindome") {
+                if (dz_palindome()) return true;
+                continue;
+            }
             boolean result = call boolean task_function();
 			if (result)
 			{

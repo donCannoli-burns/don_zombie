@@ -119,6 +119,7 @@ void dz_quest_status() {
         print("[Don Zombie] Diary " + item_amount($item[2044]) + " | Shen charm " + item_amount($item[7178]) +
             " | Ron charm " + item_amount($item[7186]) + " | Talisman " +
             (item_amount($item[486]) + equipped_amount($item[486],true)) + " | in closet " + closet_amount($item[486]));
+        if (internalQuestStatus("questL11Palindome") >= 1) print(dz_stew_stock());
         if (dz_diary_gap()) print(dz_diary_checked ?
             "[Don Zombie] Copperhead progress still missing. Check the diary and quest log in relay before resuming." :
             "[Don Zombie] Missing Copperhead progress. Run will check the quest log and reread the diary if needed.", "blue");

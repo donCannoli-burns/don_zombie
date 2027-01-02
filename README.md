@@ -104,6 +104,14 @@ Before turn 60 on day one, Don Zombie checks storage for a mafia thumb ring, rep
 
 The route prioritizes Insatiable Hunger, Plague Claws and Ravenous Pounce before finishing the Anger and Master trees. If you own any of the gear below, you can tune the route before your next run.
 
+### Palindome and the Mega Gem
+
+Stock **wet stew** and **stunt nuts** in Hagnk’s if you want to skip ingredient fights. Once Mr. Alarm asks for dinner, Don Zombie uses what you have. It cooks a bird rib with lion oil to make wet stew, then cooks wet stew with stunt nuts to make the quest bowl. If you already have the bowl, it goes straight to Mr. Alarm.
+
+During Ronin the route can pull missing ingredients from storage. A pull of wet stew takes priority over pulling its two components. Without a usable pull, the route hunts whitesnakes for bird ribs and white lions for lion oil in Whitey’s Grove. It returns to the Palindome for ingredients only if it still needs stunt nuts.
+
+If you have a legendary seal-clubbing club on hand, the script can spend **Club ’Em Across the Battlefield** charges in the Grove for an extra chance at a missing ingredient. It checks the drops after each fight. Once Mr. Alarm gives you the Mega Gem, Don Zombie checks that you’re wearing both the gem and the Talisman before challenging Dr. Awkward.
+
 ### Eternity Codpiece
 
 Five massive gemstones are a good default because they improve item drops across several quests. Choose a mixed preset if a particular check slows you down.
@@ -200,6 +208,7 @@ If all tasks decline with playable turns left, Don Zombie shows the open quests 
 | Supply list conflicts with equipment | Use a one-handed weapon. The script protects the list over other off-hand gear. Resolve a pending deputy elsewhere before entering the Boiler Room with the unstable fulminate. |
 | War active with no eligible task | Check the uniform, sidequest owners, flyer ML and battlefield count in `status`. Either side can close a sidequest. Only your side’s victories increase kills per battle. Keep the recorded credit intact. |
 | War finished but the tower is locked | Look for an unfinished Council quest. At MacGuffin `step2`, check Shen, Ron, the Talisman and the Staff pieces. The route refreshes missing Copperhead progress and can reread your diary once per run command. If that fails, inspect the quest log in relay. |
+| Waiting for the Mega Gem | Check the ingredient counts in `don_zombie status`. After eight attempts without the needed drop, the route pauses. Check banishes and item drops, then resume with `don_zombie run`. If you cooked the bowl or got the gem manually, the route picks up there. |
 | Candy house failed to start a fight | Finish any pending encounter and resume. The script skips the remaining houses until you run it again and never spends five turns to change blocks. |
 | Blood Bath cast uncertain | Check `don_zombie ml` and the session log. The script waits for the cast counter to advance or rollover before trying again. |
 
