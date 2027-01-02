@@ -398,6 +398,7 @@ boolean auto_pre_adventure()
 
 	// Update our familiar after combat modifiers (which can set the familiar), but before Crystal Ball (familiar equip)
 	preAdvUpdateFamiliar(place);
+	dz_heart_use($effect[none],false);
 	ed_handleAdventureServant(place);
 
 	boolean considerCrystalBallBonus = false;

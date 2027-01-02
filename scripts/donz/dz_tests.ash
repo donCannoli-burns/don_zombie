@@ -55,6 +55,26 @@ void dz_tests() {
     choices[4] = "A Pastamancer";
     dz_expect(dz_class_option(choices,"Pastamancer") == 0,"ambiguous class");
     dz_expect(dz_class_name("wrong") == "" && count(dz_openers()) == 4,"configuration");
+    dz_expect(dz_heart_skill($effect[Ultraheart]).to_int() == 7591 && dz_heart_key($effect[Ultraheart]) == "Buff","BUFF skill and counter");
+    dz_expect(dz_heart_skill($effect[Best Pals]).to_int() == 7590 && dz_heart_key($effect[Best Pals]) == "Pals","BUDS skill and counter");
+    dz_expect(dz_heart_skill($effect[Lucky!]).to_int() == 7589 && dz_heart_key($effect[Lucky!]) == "Luck","LUCK skill and counter");
+    dz_expect(dz_heart_left("Buff",true,"0") == 5 && dz_heart_left("Pals",true,"4") == 1,"independent Heartstone limits");
+    dz_expect(dz_heart_left("Pals",true,"5") == 0 && dz_heart_left("Buff",true,"5") == 0,"no sixth buff");
+    dz_expect(dz_heart_left("Luck",true,"false") == 1 && dz_heart_left("Luck",true,"true") == 0,"LUCK uses a boolean");
+    dz_expect(dz_heart_left("Buff",false,"0") == 0 && dz_heart_left("Luck",false,"false") == 0,"locked skills unavailable");
+    dz_expect(dz_heart_left("Buff",true,"") == 0 && dz_heart_left("Pals",true,"-1") == 0 && dz_heart_left("Luck",true,"0") == 0,"ignore malformed counters");
+    dz_expect(dz_heart_due($effect[Ultraheart],$effect[none],0,1,false),"refresh stats even without a familiar");
+    dz_expect(!dz_heart_due($effect[Ultraheart],$effect[none],1,5,true),"last turn of Ultraheart still counts");
+    dz_expect(!dz_heart_due($effect[Ultraheart],$effect[none],0,0,true),"no daily casts left");
+    dz_expect(dz_heart_due($effect[Best Pals],$effect[none],0,4,true),"refresh Best Pals");
+    dz_expect(!dz_heart_due($effect[Best Pals],$effect[none],0,4,false),"save BUDS without a familiar");
+    dz_expect(!dz_heart_due($effect[Best Pals],$effect[none],1,4,true),"avoid stacking Best Pals");
+    dz_expect(!dz_heart_due($effect[Lucky!],$effect[none],0,1,true),"routine prep never uses LUCK");
+    dz_expect(dz_heart_due($effect[Lucky!],$effect[Lucky!],0,1,false),"quest explicitly needs Lucky");
+    dz_expect(!dz_heart_due($effect[Lucky!],$effect[Lucky!],1,1,true),"respect existing Lucky");
+    dz_expect(!dz_heart_due($effect[Ultraheart],$effect[Lucky!],0,1,true),"clover request leaves other buffs alone");
+    dz_expect(!dz_heart_due($effect[Best Pals],$effect[Ultraheart],0,1,true),"individual provider requests stay separate");
+    dz_expect(!dz_heart_due($effect[Bloodbathed],$effect[none],0,1,true),"no unrelated effects");
     dz_expect($skill[BCZ: Blood Bath].to_int() == 7574 && $effect[Bloodbathed].to_int() == 3042, "BCZ IDs");
     dz_expect(dz_bath_bonus(8) == 40 && dz_bath_bonus(15) == 75 && dz_bath_bonus(20) == 75, "ML scales and caps");
     dz_expect(dz_bath_cost(0) == 11 && dz_bath_cost(1) == 23 && dz_bath_cost(2) == 37, "early cost");
@@ -362,5 +382,5 @@ void dz_tests() {
     dz_expect(dz_grove_victim($monster[Knight in White Satin],false,true) == $monster[whitesnake],"missing rib only");
     dz_expect(dz_grove_victim(to_monster(1220),false,false) == $monster[none],"never club a deputy");
     dz_expect(dz_grove_victim($monster[white chocolate golem],true,true) == $monster[none],"save charge with both ingredients");
-    print("[Don Zombie] PASS. All 254 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 274 offline checks passed.", "green");
 }

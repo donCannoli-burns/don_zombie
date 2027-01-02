@@ -1987,6 +1987,7 @@ int cloversAvailable(boolean override)
 	if (!in_glover())
 	{
 		numClovers += available_amount($item[11-Leaf Clover]);
+		if (have_effect($effect[Lucky!]) > 0 || dz_heart_use($effect[Lucky!],true)) numClovers++;
 		//if none on hand, try to buy from hermit
 		if (numClovers == 0)
 		{
@@ -2006,8 +2007,6 @@ int cloversAvailable(boolean override)
 		}
 		//Get from April band
 		numClovers += auto_AprilSaxLuckyLeft();
-		//heartstone
-		numClovers += auto_heartstoneLuckRemaining();
 	}
 
 	//count Astral Energy Drinks which we have room to chew. Must specify ID since there are now 2 items with this name
@@ -2045,21 +2044,13 @@ boolean cloverUsageInit(boolean override)
 	
 	set_property("auto_luckySource","none");
 	
-	if (auto_heartstoneLuckRemaining() > 0)
+	if (dz_heart_use($effect[Lucky!],false))
 	{
-		use_skill($skill[Heartstone: %luck]);
-		if (have_effect($effect[Lucky!]) > 0)
-		{
-			auto_log_info("Clover usage initialized, using Heartstone LUCK.");
-			set_property("auto_luckySource",to_string($item[heartstone]));
-			return true;
-		}
-		else
-		{
-			auto_log_warning("Did not acquire Lucky! after using heartstone LUCK.");
-		}
+		auto_log_info("Clover usage initialized, using Heartstone LUCK.");
+		set_property("auto_luckySource",to_string($item[Heartstone]));
+		return true;
 	}
-	
+
 	if (auto_AprilSaxLuckyLeft() > 0)
 	{
 		if (auto_playAprilSax()) {

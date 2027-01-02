@@ -17,6 +17,7 @@ since r29310; // eat: expose Base modifiers to numeric_modifier
 import <autoscend/autoscend_header.ash>
 import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
+import <donz/dz_heartstone.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_bells.ash>
@@ -2351,6 +2352,12 @@ void main(string... raw) {
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "heartstone") {
+        string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
+        if (count(args) == 1 || mode == "on" || mode == "off") dz_heart_config(mode);
+        else dz_help();
+        return;
+    }
     if (cmd == "petasus") {
         string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
         if (count(args) == 1 || mode == "on" || mode == "off") dz_petasus_config(mode);

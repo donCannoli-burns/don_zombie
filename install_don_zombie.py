@@ -701,6 +701,116 @@ boolean dz_close_finish(string state, string actions, int id, int round, int hp)
     return hp <= 0.75 * min(before-last,last-hp);
 }
 """,
+'dz_heartstone.ash': r"""// Only the three out-of-combat unlocks. KoLmafia names BUDS "Pals".
+string dz_heart_key(effect buff) {
+    switch (buff) {
+        case $effect[Ultraheart]: return "Buff";
+        case $effect[Best Pals]: return "Pals";
+        case $effect[Lucky!]: return "Luck";
+    }
+    return "";
+}
+skill dz_heart_skill(effect buff) {
+    switch (buff) {
+        case $effect[Ultraheart]: return $skill[Heartstone: %buff];
+        case $effect[Best Pals]: return $skill[Heartstone: %pals];
+        case $effect[Lucky!]: return $skill[Heartstone: %luck];
+    }
+    return $skill[none];
+}
+int dz_heart_left(string key, boolean unlocked, string used) {
+    if (!unlocked) return 0;
+    if (key == "Luck") return used == "false" ? 1 : 0;
+    if ((key == "Buff" || key == "Pals") && find(create_matcher("^[0-5]$",used))) return 5 - used.to_int();
+    return 0;
+}
+int dz_heart_left(effect buff) {
+    string key = dz_heart_key(buff);
+    return dz_heart_left(key,get_property("heartstone"+key+"Unlocked").to_boolean(),get_property("_heartstone"+key+"Used"));
+}
+boolean dz_heart_due(effect buff, effect requested, int duration, int left, boolean familiarOut) {
+    if (duration > 0 || left < 1 || dz_heart_key(buff) == "") return false;
+    if (buff == $effect[Best Pals] && !familiarOut) return false;
+    // Routine preparation never consumes the once-per-day clover replacement.
+    return requested == buff || (requested == $effect[none] && buff != $effect[Lucky!]);
+}
+boolean dz_heart_enabled() {
+    return get_property("donZ_heartstoneMode") != "off";
+}
+string dz_heart_pending(effect buff) {
+    return "_donZ_heart" + dz_heart_key(buff) + "Pending";
+}
+boolean dz_heart_ready(effect buff, effect requested) {
+    return dz_heart_due(buff,requested,have_effect(buff),dz_heart_left(buff),my_familiar() != $familiar[none]) &&
+        get_property(dz_heart_pending(buff)) != dz_run_key() && auto_is_valid(dz_heart_skill(buff));
+}
+boolean dz_heart_cast(effect buff) {
+    skill sk = dz_heart_skill(buff);
+    int left = dz_heart_left(buff);
+    if (!dz_heart_ready(buff,buff)) return false;
+    // Leave a guard across a lost response. A new day or ascension clears it.
+    string pending = dz_heart_pending(buff);
+    set_property(pending,dz_run_key());
+    if (!auto_have_skill(sk)) {
+        print("[Don Zombie] " + sk + " unavailable while equipped. Check Heartstone unlocks.", "red");
+        return false;
+    }
+    use_skill(1,sk);
+    if (have_effect(buff) == 0) refresh_status();
+    boolean active = have_effect(buff) > 0;
+    if (active && dz_heart_left(buff) == left - 1) remove_property(pending);
+    else {
+        print("[Don Zombie] Could not confirm both the effect and daily count for " + sk + ". Pausing this skill for today.", "red");
+        if (!active && buff == $effect[Lucky!]) abort("[Don Zombie] Check Lucky! before spending another clover source.");
+    }
+    return active;
+}
+// A single temporary accessory swap covers both routine buffs. Explicit
+// provider requests and speculative checks only consider their own effect.
+boolean dz_heart_use(effect requested, boolean speculative) {
+    if (!dz_heart_enabled() || !dz_current() || !dz_softcore_zombie() || current_round() > 0 ||
+        handling_choice() || in_multi_fight() || choice_follows_fight() || fight_follows_choice()) return false;
+    boolean [effect] due;
+    foreach buff in $effects[Ultraheart,Best Pals,Lucky!] {
+        if (dz_heart_ready(buff,requested)) due[buff] = true;
+    }
+    if (count(due) == 0) return false;
+    item source = dz_gem_source($item[Heartstone]);
+    if (source == $item[none]) return false;
+    if (speculative) return true;
+    slot where = dz_buff_slot();
+    item old = equipped_item(where);
+    boolean swap = !have_equipped(source);
+    boolean applied = false;
+    try {
+        if (swap && (!equip(where,source) || equipped_item(where) != source)) return false;
+        foreach buff in due if (dz_heart_cast(buff)) applied = true;
+    } finally {
+        if (swap && equipped_item(where) != old) {
+            equip(where,old);
+            if (equipped_item(where) != old)
+                abort("[Don Zombie] Could not restore " + old + " in " + where + " after Heartstone. Check gear in relay.");
+        }
+    }
+    return applied;
+}
+void dz_heart_config(string mode) {
+    if (mode == "on" || mode == "off") set_property("donZ_heartstoneMode",mode);
+    item source = dz_gem_source($item[Heartstone]);
+    string locationText = "no usable source";
+    if (source == $item[Heartstone]) locationText = have_equipped(source) ? "worn" : "in inventory";
+    else if (source == $item[The Eternity Codpiece]) locationText = "socketed in " + source;
+    else if (storage_amount($item[Heartstone]) > 0) locationText = "in storage";
+    string line = "Heartstone | " + (dz_heart_enabled() ? "on" : "off") + " | " + locationText;
+    foreach buff in $effects[Ultraheart,Best Pals,Lucky!] {
+        string key = dz_heart_key(buff);
+        string state = !get_property("heartstone"+key+"Unlocked").to_boolean() ? "locked" :
+            (get_property(dz_heart_pending(buff)) == dz_run_key() ? "paused" : dz_heart_left(buff) + " left");
+        line += " | " + buff + " " + state + " (" + have_effect(buff) + " turns)";
+    }
+    print(line);
+}
+""",
 'dz_kill.inc': r"""    boolean track = dz_current() && in_zombieSlayer() && my_hp() > 0 && my_hp() * 10 < my_maxhp() * 6 &&
         round < defaultRoundLimit() && my_location() != $location[The Slime Tube] && dz_ordinary_target(enemy);
     if (track && my_hp() * 10 < my_maxhp() * 3 &&
@@ -743,6 +853,12 @@ boolean dz_close_finish(string state, string actions, int id, int round, int hp)
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "heartstone") {
+        string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
+        if (count(args) == 1 || mode == "on" || mode == "off") dz_heart_config(mode);
+        else dz_help();
+        return;
+    }
     if (cmd == "petasus") {
         string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
         if (count(args) == 1 || mode == "on" || mode == "off") dz_petasus_config(mode);
@@ -935,8 +1051,7 @@ int dz_bath_ceiling() {
     if (!find(create_matcher("^[0-9]{1,6}$",setting))) return 0;
     return setting.to_int();
 }
-item dz_bath_source() {
-    item gem = $item[blood cubic zirconia];
+item dz_gem_source(item gem) {
     item cod = $item[The Eternity Codpiece];
     boolean socketed = auto_isInEternityCodpiece(gem);
     if (have_equipped(gem)) return gem;
@@ -944,6 +1059,9 @@ item dz_bath_source() {
     if (item_amount(gem) > 0 && auto_can_equip(gem)) return gem;
     if (socketed && item_amount(cod) > 0 && auto_can_equip(cod)) return cod;
     return $item[none];
+}
+item dz_bath_source() {
+    return dz_gem_source($item[blood cubic zirconia]);
 }
 string dz_bath_block() {
     if (my_path() != $path[Zombie Slayer] || in_hardcore() || my_class() != $class[Zombie Master] ||
@@ -959,7 +1077,7 @@ string dz_bath_block() {
     if (!auto_wantToBCZ($skill[BCZ: Blood Bath])) return "Autoscend stat or skill restriction";
     return "";
 }
-slot dz_bath_slot() {
+slot dz_buff_slot() {
     if (equipped_item($slot[acc3]) == $item[none]) return $slot[acc3];
     if (equipped_item($slot[acc2]) == $item[none]) return $slot[acc2];
     if (equipped_item($slot[acc1]) == $item[none]) return $slot[acc1];
@@ -974,7 +1092,7 @@ boolean dz_bath_try(boolean speculative) {
     item source = dz_bath_source();
     int used = dz_bath_casts();
     int before = monster_level_adjustment();
-    slot where = dz_bath_slot();
+    slot where = dz_buff_slot();
     item old = equipped_item(where);
     boolean swap = !have_equipped(source);
     // A BCZ sitting in inventory does not grant the skill until worn.
@@ -1394,6 +1512,7 @@ void dz_preflight() {
     print("Sheriff | " + (clan > 0 ? get_clan_name()+" (#"+clan+")" : "no clan") +
         " | VIP key " + (key ? "yes" : "missing") + " | prop picks used today " + get_property("_photoBoothEquipment").to_int()+"/3");
     if (clan > 0 && key) print("Photo booth | " + ((get_clan_lounge() contains $item[photo booth sized crate]) ? "installed" : "not detected"));
+    dz_heart_config("");
     dz_petasus_config("");
     dz_bells_status();
     print("Workshed | " + get_workshed() + " | train mode " + dz_train_mode() + " | Blood Bath cap " + dz_bath_limit(get_property("donZ_bczMaxCasts")) + "/day");
@@ -1841,6 +1960,26 @@ void dz_tests() {
     choices[4] = "A Pastamancer";
     dz_expect(dz_class_option(choices,"Pastamancer") == 0,"ambiguous class");
     dz_expect(dz_class_name("wrong") == "" && count(dz_openers()) == 4,"configuration");
+    dz_expect(dz_heart_skill($effect[Ultraheart]).to_int() == 7591 && dz_heart_key($effect[Ultraheart]) == "Buff","BUFF skill and counter");
+    dz_expect(dz_heart_skill($effect[Best Pals]).to_int() == 7590 && dz_heart_key($effect[Best Pals]) == "Pals","BUDS skill and counter");
+    dz_expect(dz_heart_skill($effect[Lucky!]).to_int() == 7589 && dz_heart_key($effect[Lucky!]) == "Luck","LUCK skill and counter");
+    dz_expect(dz_heart_left("Buff",true,"0") == 5 && dz_heart_left("Pals",true,"4") == 1,"independent Heartstone limits");
+    dz_expect(dz_heart_left("Pals",true,"5") == 0 && dz_heart_left("Buff",true,"5") == 0,"no sixth buff");
+    dz_expect(dz_heart_left("Luck",true,"false") == 1 && dz_heart_left("Luck",true,"true") == 0,"LUCK uses a boolean");
+    dz_expect(dz_heart_left("Buff",false,"0") == 0 && dz_heart_left("Luck",false,"false") == 0,"locked skills unavailable");
+    dz_expect(dz_heart_left("Buff",true,"") == 0 && dz_heart_left("Pals",true,"-1") == 0 && dz_heart_left("Luck",true,"0") == 0,"ignore malformed counters");
+    dz_expect(dz_heart_due($effect[Ultraheart],$effect[none],0,1,false),"refresh stats even without a familiar");
+    dz_expect(!dz_heart_due($effect[Ultraheart],$effect[none],1,5,true),"last turn of Ultraheart still counts");
+    dz_expect(!dz_heart_due($effect[Ultraheart],$effect[none],0,0,true),"no daily casts left");
+    dz_expect(dz_heart_due($effect[Best Pals],$effect[none],0,4,true),"refresh Best Pals");
+    dz_expect(!dz_heart_due($effect[Best Pals],$effect[none],0,4,false),"save BUDS without a familiar");
+    dz_expect(!dz_heart_due($effect[Best Pals],$effect[none],1,4,true),"avoid stacking Best Pals");
+    dz_expect(!dz_heart_due($effect[Lucky!],$effect[none],0,1,true),"routine prep never uses LUCK");
+    dz_expect(dz_heart_due($effect[Lucky!],$effect[Lucky!],0,1,false),"quest explicitly needs Lucky");
+    dz_expect(!dz_heart_due($effect[Lucky!],$effect[Lucky!],1,1,true),"respect existing Lucky");
+    dz_expect(!dz_heart_due($effect[Ultraheart],$effect[Lucky!],0,1,true),"clover request leaves other buffs alone");
+    dz_expect(!dz_heart_due($effect[Best Pals],$effect[Ultraheart],0,1,true),"individual provider requests stay separate");
+    dz_expect(!dz_heart_due($effect[Bloodbathed],$effect[none],0,1,true),"no unrelated effects");
     dz_expect($skill[BCZ: Blood Bath].to_int() == 7574 && $effect[Bloodbathed].to_int() == 3042, "BCZ IDs");
     dz_expect(dz_bath_bonus(8) == 40 && dz_bath_bonus(15) == 75 && dz_bath_bonus(20) == 75, "ML scales and caps");
     dz_expect(dz_bath_cost(0) == 11 && dz_bath_cost(1) == 23 && dz_bath_cost(2) == 37, "early cost");
@@ -2148,7 +2287,7 @@ void dz_tests() {
     dz_expect(dz_grove_victim($monster[Knight in White Satin],false,true) == $monster[whitesnake],"missing rib only");
     dz_expect(dz_grove_victim(to_monster(1220),false,false) == $monster[none],"never club a deputy");
     dz_expect(dz_grove_victim($monster[white chocolate golem],true,true) == $monster[none],"save charge with both ingredients");
-    print("[Don Zombie] PASS. All 254 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 274 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -2293,7 +2432,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.13  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.14  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -2301,6 +2440,7 @@ void dz_status() {
     dz_war_status();
     dz_rift_status();
     dz_cod_status();
+    dz_heart_config("");
     dz_petasus_config("");
     dz_medal_config("");
     dz_bath_status();
@@ -2332,6 +2472,7 @@ void dz_help() {
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie bells [auto|off]  -  show or set the Hell's Bell Choir fallback for Muscle. Default auto.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
+    print("don_zombie heartstone [on|off]  -  maintain Ultraheart and Best Pals, save LUCK for clover requests. Default on.");
     print("don_zombie petasus [on|off]  -  prefer an on-hand Pegasus petasus while adventuring. Default on.");
     print("don_zombie medal [on|off]  -  request an on-hand Congressional Medal for this ascension. Default off.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
@@ -2754,6 +2895,7 @@ def build(s):
     main=once(main,'import <autoscend/autoscend_header.ash>', '''import <autoscend/autoscend_header.ash>
 import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
+import <donz/dz_heartstone.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_bells.ash>
@@ -2833,6 +2975,18 @@ void equipOverrides()""")
         at='autoMaximize(string req, '+params+')\n{'
         util=once(util,at,at+'\n\treq = dz_cod_max(req);')
     util=once(util,'print("[DEBUG] " + s, color);','print("[DEBUG] " + s, to_lower_case(color) == "red" ? "blue" : color);')
+    # Count usable LUCK before spending a clover pull or visiting the Hermit.
+    util=once(util,'numClovers += available_amount($item[11-Leaf Clover]);',"""numClovers += available_amount($item[11-Leaf Clover]);
+		if (have_effect($effect[Lucky!]) > 0 || dz_heart_use($effect[Lucky!],true)) numClovers++;""")
+    util=once(util,'\t\t//heartstone\n\t\tnumClovers += auto_heartstoneLuckRemaining();\n','')
+    util=span(util,'\tif (auto_heartstoneLuckRemaining() > 0)','\tif (auto_AprilSaxLuckyLeft() > 0)',"""	if (dz_heart_use($effect[Lucky!],false))
+	{
+		auto_log_info("Clover usage initialized, using Heartstone LUCK.");
+		set_property("auto_luckySource",to_string($item[Heartstone]));
+		return true;
+	}
+
+""")
     replace_module(p,'util',util)
     p='autoscend/combat/auto_combat.ash'
     combat=read(p)
@@ -2867,6 +3021,9 @@ void equipOverrides()""")
     # The stock Shadow Waters provider bypasses the usual adventure handling.
     buff=span(buff,'case $effect[Shadow Waters]:','case $effect[Shells of the Damned]:',
         'case $effect[Shadow Waters]:\n\t\treturn false; // Do not use a lodestone or change the Rift entrance.\n\t')
+    for name in ['Best Pals','Ultraheart']:
+        start='case $effect['+name+']:'
+        buff=span(buff,start,'\n',start+' return dz_heart_use(buff,speculative);')
     replace_module(p,'buff',buff)
     p='autoscend/auto_acquire.ash'
     acq=read(p)
@@ -2939,6 +3096,7 @@ void equipOverrides()""")
     pre=once(pre,'addToMaximize("-1000mana cost, -tie");\n\tequipMaximizedGear();',
              'addToMaximize("-1000mana cost, -tie");\n\tdz_equip_adventure(true);')
     pre=once(pre,'\tequipMaximizedGear();','\tdz_equip_adventure(false);')
+    pre=once(pre,'preAdvUpdateFamiliar(place);','preAdvUpdateFamiliar(place);\n\tdz_heart_use($effect[none],false);')
     at='auto_MaxMLToCap(auto_convertDesiredML(150), false);'
     pre=once(pre,at,'''// Avoid starting a +combat effect when chasing a noncombat.
         dz_bath_skip = dz_skip_routine_bath(place,my_mp(),

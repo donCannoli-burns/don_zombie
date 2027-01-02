@@ -129,6 +129,20 @@ To load a preset, free the king and finish any open encounters first. Have the C
 
 Prep spends no turns or pulls and never buys gems. If verification fails, earlier changes can remain. Inspect the sockets in relay, refresh inventory and preview again. During the run, the Maximizer considers the Codpiece when its bonuses help, subject to required quest gear and the supply list.
 
+### Heartstone
+
+Don Zombie uses your unlocked [Heartstone](https://wiki.kingdomofloathing.com/Heartstone) buffs by default. Keep the Heartstone in inventory, wear it, or leave it in an available Eternity Codpiece. If needed, Don Zombie temporarily equips the source and restores the accessory afterward. It spends no pulls and leaves the sockets alone.
+
+| Unlock | Effect | When Don Zombie casts it |
+| --- | --- | --- |
+| BUFF | Ultraheart, 25 turns of increased stats | When the effect expires, up to five casts a day |
+| BUDS | Best Pals, 25 turns of extra familiar weight, experience and damage | When the effect expires and a familiar is out, up to five casts a day |
+| LUCK | Lucky! | Once a day at most, when the route needs a clover adventure and you aren't already Lucky! |
+
+Run `don_zombie heartstone` to see the source, remaining casts and active turns. Use `don_zombie heartstone off` to save all three skills for manual use and `don_zombie heartstone on` to resume. The setting persists for that character.
+
+**Locked** means KoLmafia hasn't recorded the unlock. Don Zombie won't collect letters or use Heartstone combat skills. **Paused** means the script couldn't verify a skill or its result. Check the effect and daily counter in KoLmafia. The script skips that skill until rollover or your next ascension.
+
 ### Pegasus petasus
 
 Don Zombie prefers the [Pegasus petasus](https://wiki.kingdomofloathing.com/Pegasus_petasus) by default for its first-round protection and chance at extra adventures. Keep the wearable hat in inventory or on your head. Don Zombie uses its passive effects only. It won’t buy one, spend a pull, open a package or cast Petasus Dash.

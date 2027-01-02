@@ -53,8 +53,7 @@ int dz_bath_ceiling() {
     if (!find(create_matcher("^[0-9]{1,6}$",setting))) return 0;
     return setting.to_int();
 }
-item dz_bath_source() {
-    item gem = $item[blood cubic zirconia];
+item dz_gem_source(item gem) {
     item cod = $item[The Eternity Codpiece];
     boolean socketed = auto_isInEternityCodpiece(gem);
     if (have_equipped(gem)) return gem;
@@ -62,6 +61,9 @@ item dz_bath_source() {
     if (item_amount(gem) > 0 && auto_can_equip(gem)) return gem;
     if (socketed && item_amount(cod) > 0 && auto_can_equip(cod)) return cod;
     return $item[none];
+}
+item dz_bath_source() {
+    return dz_gem_source($item[blood cubic zirconia]);
 }
 string dz_bath_block() {
     if (my_path() != $path[Zombie Slayer] || in_hardcore() || my_class() != $class[Zombie Master] ||
@@ -77,7 +79,7 @@ string dz_bath_block() {
     if (!auto_wantToBCZ($skill[BCZ: Blood Bath])) return "Autoscend stat or skill restriction";
     return "";
 }
-slot dz_bath_slot() {
+slot dz_buff_slot() {
     if (equipped_item($slot[acc3]) == $item[none]) return $slot[acc3];
     if (equipped_item($slot[acc2]) == $item[none]) return $slot[acc2];
     if (equipped_item($slot[acc1]) == $item[none]) return $slot[acc1];
@@ -92,7 +94,7 @@ boolean dz_bath_try(boolean speculative) {
     item source = dz_bath_source();
     int used = dz_bath_casts();
     int before = monster_level_adjustment();
-    slot where = dz_bath_slot();
+    slot where = dz_buff_slot();
     item old = equipped_item(where);
     boolean swap = !have_equipped(source);
     // A BCZ sitting in inventory does not grant the skill until worn.
