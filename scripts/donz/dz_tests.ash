@@ -241,6 +241,25 @@ void dz_tests() {
     dz_expect(!dz_resume_after_bed(22,22,2,4,4,false,false),"do not retry unchanged bedtime");
     dz_expect(contains_text(dz_organ_line(22,20,20,8,4),"overdrunk by 4"),"display blocked nightcap adventures");
     dz_expect(!contains_text(dz_organ_line(22,15,20,4,4),"overdrunk"),"at drinking limit may still adventure");
+    string wings = "+750bonus pegasus petasus";
+    dz_expect(dz_petasus_goal("5item,mainstat") == "5item,mainstat," + wings,"ordinary adventure prefers the hat");
+    dz_expect(dz_petasus_goal("5item,") == "5item," + wings,"trailing separator");
+    dz_expect(dz_petasus_goal(wings) == wings,"one petasus preference per outfit");
+    dz_expect(dz_petasus_goal("hp, -HAT") == "hp, -HAT","locked hat");
+    dz_expect(dz_petasus_goal("hp,+equip beer helmet") == "hp,+equip beer helmet","frat uniform hat");
+    dz_expect(dz_petasus_goal("item,equip Mohawk wig") == "item,equip Mohawk wig","castle wig");
+    dz_expect(dz_petasus_goal("item,+outfit eXtreme Cold-Weather Gear") == "item,+outfit eXtreme Cold-Weather Gear","explicit outfit");
+    dz_expect(dz_petasus_goal("item,-equip Pegasus petasus") == "item,-equip Pegasus petasus","named exclusion");
+    dz_expect(dz_petasus_goal("item,-equip 12531") == "item,-equip 12531","numeric exclusion");
+    dz_expect(dz_petasus_goal("item,-equip beer helmet") == "item,-equip beer helmet," + wings,"unrelated hat exclusion");
+    dz_expect(dz_petasus_goal("item,+equip Congressional Medal of Insanity,-off-hand,1hand") == "item,+equip Congressional Medal of Insanity,-off-hand,1hand," + wings,"preserve medal and pistol protection");
+    dz_expect(dz_petasus_goal("cold res 3min,HP") == "cold res 3min,HP","preserve resistance minimum");
+    dz_expect(dz_petasus_goal("item, HP 450 min") == "item, HP 450 min","preserve HP minimum");
+    dz_expect(dz_petasus_goal("1000spooky res,1000cold res,10hp") == "1000spooky res,1000cold res,10hp","preserve Twin Peak gear");
+    dz_expect(dz_petasus_goal("2000Cold Resistance 5max") == "2000Cold Resistance 5max","preserve cold resistance target");
+    string standard = "5item,0.5all res,0.1da 1000max,0.2mp 1000max";
+    dz_expect(dz_petasus_goal(standard) == standard + "," + wings,"normal weighted goals still prefer the hat");
+    dz_expect(!dz_petasus_ready($item[none]),"unrecognized hat unavailable");
     string pin = "+equip Congressional Medal of Insanity";
     string gear = "5item,+equip spring shoes,+equip Everfull Dart Holster,-off-hand,1hand";
     dz_expect(dz_medal_goal(gear) == gear + "," + pin,"available third accessory beside the supply list");
@@ -343,5 +362,5 @@ void dz_tests() {
     dz_expect(dz_grove_victim($monster[Knight in White Satin],false,true) == $monster[whitesnake],"missing rib only");
     dz_expect(dz_grove_victim(to_monster(1220),false,false) == $monster[none],"never club a deputy");
     dz_expect(dz_grove_victim($monster[white chocolate golem],true,true) == $monster[none],"save charge with both ingredients");
-    print("[Don Zombie] PASS. All 237 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 254 offline checks passed.", "green");
 }

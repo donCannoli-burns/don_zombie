@@ -743,6 +743,12 @@ boolean dz_close_finish(string state, string actions, int id, int round, int hp)
     string [int] args;
     if (count(raw) > 0) args = split_string(dz_trim(join_strings(raw," ")), "\\s+");
     string cmd = count(args) == 0 ? "status" : to_lower_case(args[0]);
+    if (cmd == "petasus") {
+        string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
+        if (count(args) == 1 || mode == "on" || mode == "off") dz_petasus_config(mode);
+        else dz_help();
+        return;
+    }
     if (cmd == "medal") {
         string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
         if (count(args) == 1 || mode == "on" || mode == "off") dz_medal_config(mode);
@@ -1261,6 +1267,53 @@ boolean dz_palindome() {
     return false;
 }
 """,
+'dz_petasus.ash': r"""// Use the wearable item by ID so the script still parses with older item data.
+item dz_petasus() {
+    item hat = to_item(12531);
+    return hat.to_slot() == $slot[hat] ? hat : $item[none];
+}
+boolean dz_petasus_on() {
+    return get_property("donZ_petasusMode") != "off";
+}
+boolean dz_petasus_ready(item hat) {
+    return hat != $item[none] && (equipped_item($slot[hat]) == hat || item_amount(hat) > 0) &&
+        auto_can_equip(hat);
+}
+// The Maximizer can prune a lower-scoring hat before testing a minimum.
+// Leave those searches, resistance checks and required gear alone.
+string dz_petasus_goal(string req) {
+    string lower = to_lower_case(req);
+    if (contains_text(lower,"petasus") || contains_text(lower,"12531")) return req;
+    if (find(create_matcher("(?:^|[^a-z])min(?:imum)?\\b",lower)) ||
+        dz_has_goal(req,"(?:hot|cold|spooky|stench|sleaze) res(?:istance)?")) return req;
+    foreach i,part in split_string(lower,",") {
+        string term = dz_trim(part);
+        if (term == "-hat" || starts_with(term,"+outfit ") || starts_with(term,"outfit ")) return req;
+        matcher required = create_matcher("^\\+?equip\\s+(.+)$",term);
+        if (find(required) && to_item(group(required,1)).to_slot() == $slot[hat]) return req;
+    }
+    return req + (req == "" || ends_with(req,",") ? "" : ",") + "+750bonus pegasus petasus";
+}
+string dz_prefer_petasus(string req) {
+    if (!dz_petasus_on() || !dz_current() || !dz_softcore_zombie() ||
+        get_property("auto_equipment_override_hat") != "" || get_property("_auto_maximize_equip_hat") != "" ||
+        !dz_petasus_ready(dz_petasus())) return req;
+    return dz_petasus_goal(req);
+}
+void dz_petasus_config(string mode) {
+    if (mode == "on" || mode == "off") set_property("donZ_petasusMode",mode);
+    item hat = dz_petasus();
+    string state = "not on hand";
+    if (hat == $item[none]) state = "update KoLmafia for hat support";
+    else if (equipped_item($slot[hat]) == hat) state = "worn";
+    else if (item_amount(hat) > 0) state = dz_petasus_ready(hat) ? "in inventory" : "cannot equip yet";
+    else if (storage_amount(hat) > 0) state = "in storage";
+    else if (item_amount(to_item(12530)) > 0) state = "still packaged";
+    string overrideHat = get_property("auto_equipment_override_hat");
+    print("Pegasus petasus | preference " + (dz_petasus_on() ? "on" : "off") + " | " + state +
+        (overrideHat == "" ? "" : " | hat override " + overrideHat));
+}
+""",
 'dz_prep.ash': r"""// Inspect Mafia's five real socket slots and verify the same state in choice
 // 1588. Never ask retrieve_item or the maximizer to obtain a gem.
 boolean dz_cod_page(string page) {
@@ -1341,6 +1394,7 @@ void dz_preflight() {
     print("Sheriff | " + (clan > 0 ? get_clan_name()+" (#"+clan+")" : "no clan") +
         " | VIP key " + (key ? "yes" : "missing") + " | prop picks used today " + get_property("_photoBoothEquipment").to_int()+"/3");
     if (clan > 0 && key) print("Photo booth | " + ((get_clan_lounge() contains $item[photo booth sized crate]) ? "installed" : "not detected"));
+    dz_petasus_config("");
     dz_bells_status();
     print("Workshed | " + get_workshed() + " | train mode " + dz_train_mode() + " | Blood Bath cap " + dz_bath_limit(get_property("donZ_bczMaxCasts")) + "/day");
     foreach gem in $items[blood cubic zirconia,Peridot of Peril,Heartstone] {
@@ -1973,6 +2027,25 @@ void dz_tests() {
     dz_expect(!dz_resume_after_bed(22,22,2,4,4,false,false),"do not retry unchanged bedtime");
     dz_expect(contains_text(dz_organ_line(22,20,20,8,4),"overdrunk by 4"),"display blocked nightcap adventures");
     dz_expect(!contains_text(dz_organ_line(22,15,20,4,4),"overdrunk"),"at drinking limit may still adventure");
+    string wings = "+750bonus pegasus petasus";
+    dz_expect(dz_petasus_goal("5item,mainstat") == "5item,mainstat," + wings,"ordinary adventure prefers the hat");
+    dz_expect(dz_petasus_goal("5item,") == "5item," + wings,"trailing separator");
+    dz_expect(dz_petasus_goal(wings) == wings,"one petasus preference per outfit");
+    dz_expect(dz_petasus_goal("hp, -HAT") == "hp, -HAT","locked hat");
+    dz_expect(dz_petasus_goal("hp,+equip beer helmet") == "hp,+equip beer helmet","frat uniform hat");
+    dz_expect(dz_petasus_goal("item,equip Mohawk wig") == "item,equip Mohawk wig","castle wig");
+    dz_expect(dz_petasus_goal("item,+outfit eXtreme Cold-Weather Gear") == "item,+outfit eXtreme Cold-Weather Gear","explicit outfit");
+    dz_expect(dz_petasus_goal("item,-equip Pegasus petasus") == "item,-equip Pegasus petasus","named exclusion");
+    dz_expect(dz_petasus_goal("item,-equip 12531") == "item,-equip 12531","numeric exclusion");
+    dz_expect(dz_petasus_goal("item,-equip beer helmet") == "item,-equip beer helmet," + wings,"unrelated hat exclusion");
+    dz_expect(dz_petasus_goal("item,+equip Congressional Medal of Insanity,-off-hand,1hand") == "item,+equip Congressional Medal of Insanity,-off-hand,1hand," + wings,"preserve medal and pistol protection");
+    dz_expect(dz_petasus_goal("cold res 3min,HP") == "cold res 3min,HP","preserve resistance minimum");
+    dz_expect(dz_petasus_goal("item, HP 450 min") == "item, HP 450 min","preserve HP minimum");
+    dz_expect(dz_petasus_goal("1000spooky res,1000cold res,10hp") == "1000spooky res,1000cold res,10hp","preserve Twin Peak gear");
+    dz_expect(dz_petasus_goal("2000Cold Resistance 5max") == "2000Cold Resistance 5max","preserve cold resistance target");
+    string standard = "5item,0.5all res,0.1da 1000max,0.2mp 1000max";
+    dz_expect(dz_petasus_goal(standard) == standard + "," + wings,"normal weighted goals still prefer the hat");
+    dz_expect(!dz_petasus_ready($item[none]),"unrecognized hat unavailable");
     string pin = "+equip Congressional Medal of Insanity";
     string gear = "5item,+equip spring shoes,+equip Everfull Dart Holster,-off-hand,1hand";
     dz_expect(dz_medal_goal(gear) == gear + "," + pin,"available third accessory beside the supply list");
@@ -2075,7 +2148,7 @@ void dz_tests() {
     dz_expect(dz_grove_victim($monster[Knight in White Satin],false,true) == $monster[whitesnake],"missing rib only");
     dz_expect(dz_grove_victim(to_monster(1220),false,false) == $monster[none],"never club a deputy");
     dz_expect(dz_grove_victim($monster[white chocolate golem],true,true) == $monster[none],"save charge with both ingredients");
-    print("[Don Zombie] PASS. All 237 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 254 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -2220,7 +2293,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.12  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.13  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -2228,6 +2301,7 @@ void dz_status() {
     dz_war_status();
     dz_rift_status();
     dz_cod_status();
+    dz_petasus_config("");
     dz_medal_config("");
     dz_bath_status();
     dz_train_status();
@@ -2258,6 +2332,7 @@ void dz_help() {
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
     print("don_zombie bells [auto|off]  -  show or set the Hell's Bell Choir fallback for Muscle. Default auto.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
+    print("don_zombie petasus [on|off]  -  prefer an on-hand Pegasus petasus while adventuring. Default on.");
     print("don_zombie medal [on|off]  -  request an on-hand Congressional Medal for this ascension. Default off.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
     print("don_zombie rift  -  show Rufus and entrance. Add free to attempt free fights now with your current gear.");
@@ -2684,6 +2759,7 @@ import <donz/dz_train.ash>
 import <donz/dz_bells.ash>
 import <donz/dz_cod.ash>
 import <donz/dz_medal.ash>
+import <donz/dz_petasus.ash>
 import <donz/dz_finish.ash>
 import <donz/dz_rift.ash>
 import <donz/dz_tools.ash>
@@ -2724,7 +2800,7 @@ boolean candyBlock() { return dz_candy_block(); }
     for term in ['statement,0,0,true,true','maximizerStatement,true','to_max, false']:
         arg, args = term.split(',',1)
         equipment=once(equipment,'maximize('+term+')','maximize(dz_gear_max('+arg+'),'+args+')')
-    # Use the medal for buffing and adventuring without making it a global
+    # Apply adventuring gear preferences without making them a global
     # maximizer goal. Only the final pass carries its request into post_adv.
     equipment=once(equipment,'void equipMaximizedGear()\n{\n\tfinalizeMaximize();',"""void dz_equip_outfit()
 {""")
@@ -2739,6 +2815,7 @@ void dz_equip_adventure(boolean buffing)
     finalizeMaximize();
     string req = get_property("auto_maximize_current");
     string goal = dz_medal_on() && dz_medal_ready() ? dz_medal_goal(req) : req;
+    goal = dz_prefer_petasus(goal);
     if (goal != req) set_property("auto_maximize_current",goal);
     try {
         dz_equip_outfit();

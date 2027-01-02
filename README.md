@@ -129,6 +129,14 @@ To load a preset, free the king and finish any open encounters first. Have the C
 
 Prep spends no turns or pulls and never buys gems. If verification fails, earlier changes can remain. Inspect the sockets in relay, refresh inventory and preview again. During the run, the Maximizer considers the Codpiece when its bonuses help, subject to required quest gear and the supply list.
 
+### Pegasus petasus
+
+Don Zombie prefers the [Pegasus petasus](https://wiki.kingdomofloathing.com/Pegasus_petasus) by default for its first-round protection and chance at extra adventures. Keep the wearable hat in inventory or on your head. Don Zombie uses its passive effects only. It won’t buy one, spend a pull, open a package or cast Petasus Dash.
+
+The preference applies when dressing for adventures, including free fights. Required hats and outfits, locked slots and your Autoscend hat override take priority. Don Zombie leaves the Maximizer alone for minimum requirements and specific elemental resistance goals. It favors the petasus again on the next ordinary adventure.
+
+Run `don_zombie petasus` to check availability without changing gear. If KoLmafia doesn’t recognize the hat, update KoLmafia. Use `don_zombie petasus off` to remove the bonus or `don_zombie petasus on` to restore it. This setting carries over between ascensions for that character. With the bonus off, the Maximizer can still choose the hat on its own.
+
 ### Congressional Medal of Insanity
 
 If the Maximizer keeps taking off your medal, run `don_zombie medal on` before resuming. Don Zombie will request it when dressing for adventures, including free tentacle fights. Bring the medal yourself. This setting never buys or pulls one.
