@@ -17,7 +17,7 @@ boolean dz_can_leave_block(int choice, int round, boolean multi, boolean pending
 void dz_resume_idle() {
     // Choice 804 is walk-away. Avoid submitting any option to a stale choice.
     if (handling_choice() && dz_can_leave_block(last_choice(),current_round(),in_multi_fight(),choice_follows_fight(),fight_follows_choice())) {
-        print("[Don Zombie] Leaving the Trick-or-Treating map before continuing.", "blue");
+        auto_log_warning("Leaving the Trick-or-Treating map before continuing.", "blue");
         visit_url("main.php");
     }
     dz_idle();
@@ -68,7 +68,7 @@ void dz_boss_prep() {
     if (!dz_armed()) equip($slot[off-hand],$item[photo booth supply list]);
     if (!dz_armed()) abort("Equip the supply list in your off-hand.");
     set_property("donZ_prepClan",get_clan_id());
-    print("List equipped for " + get_clan_name() + ". Check your weapon. Start the fight manually and use don_zombie check before attacking.", "blue");
+    auto_log_info("List equipped for " + get_clan_name() + ". Check your weapon. Start the fight manually and use don_zombie check before attacking.", "blue");
 }
 void dz_manual_check() {
     if (current_round() < 1 || !dz_armed()) abort("Need an active target fight and the list equipped.");
@@ -80,9 +80,9 @@ void dz_manual_check() {
     if (!combat_skill_available($skill[Check for photo booth supplies])) abort("The supply skill is unavailable or was already used.");
     string page = use_skill($skill[Check for photo booth supplies]);
     string t = dz_plain(page);
-    if (dz_enough(t)) print("This prop is already unlocked.", "green");
-    else if (dz_receipt(t,"pistol") || dz_receipt(t,"badge") || dz_receipt(t,"moustache")) print("Supply receipt confirmed.", "green");
-    else if (dz_primed(t)) print("Supply check registered. Win in relay and look for the clan supplies message.", "blue");
+    if (dz_enough(t)) auto_log_info("This prop is already unlocked.", "green");
+    else if (dz_receipt(t,"pistol") || dz_receipt(t,"badge") || dz_receipt(t,"moustache")) auto_log_info("Supply receipt confirmed.", "green");
+    else if (dz_primed(t)) auto_log_info("Supply check registered. Win in relay and look for the clan supplies message.", "blue");
     else abort("Could not verify the check. Inspect the fight in relay.");
 }
 void dz_pistol_config(string action) {
@@ -96,7 +96,7 @@ void dz_pistol_config(string action) {
     }
     string note = dz_pistol_note();
     if (note != "") note += " | saved state " + dz_saved_pistol();
-    print("[Don Zombie] Pistol " + dz_state() + note, "blue");
+    auto_log_info("Pistol " + dz_state() + note, "blue");
 }
 void dz_start(boolean waive) {
     if (my_path() != $path[Zombie Slayer] || my_class() != $class[Zombie Master] || in_hardcore() || get_property("kingLiberated").to_boolean())
@@ -117,7 +117,7 @@ void dz_start(boolean waive) {
     if (waive && !dz_done(dz_state())) dz_record("waived");
     dz_guard();
     if (!dz_done(dz_state())) dz_list();
-    print("[Don Zombie] Run " + dz_run_key() + " | " + get_clan_name() + " | pistol " + dz_state() + " | " + pulls_remaining() + " pulls" + dz_pistol_note(), "blue");
+    auto_log_info("Run " + dz_run_key() + " | " + get_clan_name() + " | pistol " + dz_state() + " | " + pulls_remaining() + " pulls" + dz_pistol_note(), "blue");
 }
 item [int] dz_openers() {
     item [int] order;
@@ -140,15 +140,15 @@ string dz_organ_line(int turns, int full, int stomach, int drunk, int liver) {
 }
 void dz_organ_status() {
     if (my_path() != $path[Zombie Slayer]) return;
-    print("[Don Zombie] " + dz_organ_line(my_adventures(), my_fullness(), fullness_limit(),
+    auto_log_info(dz_organ_line(my_adventures(), my_fullness(), fullness_limit(),
         my_inebriety(), inebriety_limit()), my_inebriety() > inebriety_limit() ? "red" : "blue");
 }
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.15  |  Softcore Zombie Slayer + clan photo booth", "blue");
-    print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
-    if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
+    auto_log_info("Don Zombie 1.4.15  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    auto_log_info(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
+    if (my_id().to_int() > 0) auto_log_info("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
     dz_quest_status();
     dz_war_status();
@@ -159,35 +159,35 @@ void dz_status() {
     dz_bath_status();
     dz_train_status();
     dz_bells_status();
-    print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
+    auto_log_info("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
     dz_pistol_config("");
     if (dz_current()) {
-        print("Pinned clan #" + get_property("donZ_clan") + " | saved state last changed at turn " + get_property("donZ_turn"));
+        auto_log_info("Pinned clan #" + get_property("donZ_clan") + " | saved state last changed at turn " + get_property("donZ_turn"));
         int h = get_property("donZ_hunter").to_int();
-        if (h > 0) print("Highest observed hunter = " + (1212+h).to_monster() + " at turn " + get_property("donZ_hunterTurn"));
-        if (h == 7 && my_level() >= 8 && !dz_done(dz_state())) print("The deputy is next in sequence. Keep the list equipped in wandering zones.", "blue");
-    } else if (!dz_done(dz_state())) print("No local record for this ascension. Start before the deputy encounter.");
-    print("Opening candidates in storage, in priority order (up to three on day one)");
-    foreach i,it in dz_openers() if (dz_has_pull(it)) print("  " + it);
-    print("Quest stock in Hagnk's. The route checks needs as you play.");
+        if (h > 0) auto_log_info("Highest observed hunter = " + (1212+h).to_monster() + " at turn " + get_property("donZ_hunterTurn"));
+        if (h == 7 && my_level() >= 8 && !dz_done(dz_state())) auto_log_warning("The deputy is next in sequence. Keep the list equipped in wandering zones.", "blue");
+    } else if (!dz_done(dz_state())) auto_log_warning("No local record for this ascension. Start before the deputy encounter.");
+    auto_log_info("Opening candidates in storage, in priority order (up to three on day one)");
+    foreach i,it in dz_openers() if (dz_has_pull(it)) auto_log_info("  " + it);
+    auto_log_info("Quest stock in Hagnk's. The route checks needs as you play.");
     foreach it in $items[smut orc keepsake box, pick-o-matic lockpicks, ring of detect boring doors, eleven-foot pole, goat cheese, wet stew, stunt nuts, bird rib, lion oil, drum machine, killing jar, stone wool, book of matches, mohawk wig, star chart]
-        print("  " + it + " = " + storage_amount(it));
-    print("don_zombie run  |  don_zombie run pm  |  don_zombie help");
+        auto_log_info("  " + it + " = " + storage_amount(it));
+    auto_log_info("don_zombie run  |  don_zombie run pm  |  don_zombie help");
 }
 void dz_help() {
-    print("don_zombie status  -  current character, booth, pulls and progress");
-    print("don_zombie run [sc|tt|pm|sa|db|at]  -  run or resume. No class code leaves the prism to you.");
-    print("don_zombie finish pm  -  prism or choice 602 only. Substitute the desired class code.");
-    print("don_zombie prep [items|pool|cold|init] [sim]  -  aftercore Codpiece setup and checks. Add sim to preview.");
-    print("don_zombie prep raid  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
-    print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
-    print("don_zombie pistol [donated|off]  -  show, declare or clear a manual donation. Expires at rollover or ascension.");
-    print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
-    print("don_zombie bells [auto|off]  -  show or set the Hell's Bell Choir fallback for Muscle. Default auto.");
-    print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
-    print("don_zombie heartstone [on|off]  -  maintain Ultraheart and Best Pals, save LUCK for clover requests. Default on.");
-    print("don_zombie petasus [on|off]  -  prefer an on-hand Pegasus petasus while adventuring. Default on.");
-    print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
-    print("don_zombie rift  -  show Rufus and entrance. Add free to attempt free fights now with your current gear.");
-    print("don_zombie test  -  offline tests only");
+    auto_log_info("don_zombie status  -  current character, booth, pulls and progress");
+    auto_log_info("don_zombie run [sc|tt|pm|sa|db|at]  -  run or resume. No class code leaves the prism to you.");
+    auto_log_info("don_zombie finish pm  -  prism or choice 602 only. Substitute the desired class code.");
+    auto_log_info("don_zombie prep [items|pool|cold|init] [sim]  -  aftercore Codpiece setup and checks. Add sim to preview.");
+    auto_log_info("don_zombie prep raid  /  don_zombie check  -  equip a list before a raid, then check an open eligible fight.");
+    auto_log_info("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
+    auto_log_info("don_zombie pistol [donated|off]  -  show, declare or clear a manual donation. Expires at rollover or ascension.");
+    auto_log_info("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
+    auto_log_info("don_zombie bells [auto|off]  -  show or set the Hell's Bell Choir fallback for Muscle. Default auto.");
+    auto_log_info("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
+    auto_log_info("don_zombie heartstone [on|off]  -  maintain Ultraheart and Best Pals, save LUCK for clover requests. Default on.");
+    auto_log_info("don_zombie petasus [on|off]  -  prefer an on-hand Pegasus petasus while adventuring. Default on.");
+    auto_log_info("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
+    auto_log_info("don_zombie rift  -  show Rufus and entrance. Add free to attempt free fights now with your current gear.");
+    auto_log_info("don_zombie test  -  offline tests only");
 }

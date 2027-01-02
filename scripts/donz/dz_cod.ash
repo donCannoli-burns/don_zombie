@@ -117,12 +117,12 @@ string dz_cod_max(string req) {
 }
 void dz_cod_status() {
     if (!dz_cod_available()) {
-        print("Eternity Codpiece unavailable in inventory or equipped.");
+        auto_log_info("Eternity Codpiece unavailable in inventory or equipped.");
         return;
     }
     item [int] gems = dz_mounted();
     string list = "";
     foreach i,it in gems list += (i==1 ? "" : " / ") + it;
-    print("Codpiece " + (have_equipped($item[The Eternity Codpiece]) ? "worn" : "in inventory") + " | " + list);
-    print("Codpiece bonuses | " + dz_cod_stats(gems));
+    auto_log_info("Codpiece " + (have_equipped($item[The Eternity Codpiece]) ? "worn" : "in inventory") + " | " + list);
+    auto_log_info("Codpiece bonuses | " + dz_cod_stats(gems));
 }

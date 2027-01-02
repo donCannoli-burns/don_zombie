@@ -42,7 +42,7 @@ string dz_block_page() {
 boolean dz_pause_block(string reason) {
     dz_block_paused = true;
     dz_resume_idle();
-    print("[Don Zombie] Skipping further candy houses this invocation. " + reason,"red");
+    auto_log_warning("Skipping further candy houses this invocation. " + reason,"red");
     return false;
 }
 string dz_knock(int house) {
@@ -107,7 +107,7 @@ boolean dz_candy_block() {
     string page = dz_block_page();
     int house = dz_house(page,get_property("_trickOrTreatBlock"),"D");
     if (house < 0) return dz_pause_block("No live dark house available.");
-    print("[Don Zombie] Trick-or-Treating at dark house " + house + ".", "blue");
+    auto_log_info("Trick-or-Treating at dark house " + house + ".", "blue");
     dz_knock(house);
     if (current_round() < 1 && !fight_follows_choice())
         return dz_pause_block("No confirmed fight. Leaving the map for manual use.");

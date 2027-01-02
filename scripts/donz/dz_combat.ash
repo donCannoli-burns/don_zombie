@@ -246,7 +246,7 @@ string auto_combatHandler(int round, monster enemy, string text)
         dz_close_finish(get_property("_auto_combatState"),get_property("_lastCombatActions"),enemy.id,round,monster_hp()) &&
         !canSurvive(2.5)) {
         combat_status_add("dzFinish");
-        print("[Don Zombie] One last attack against " + enemy + " at " + monster_hp() + " estimated HP.", "blue");
+        auto_log_warning("One last attack against " + enemy + " at " + monster_hp() + " estimated HP.", "blue");
         return "attack with weapon";
     }
     retval = auto_combatDefaultStage5(round, enemy, text);

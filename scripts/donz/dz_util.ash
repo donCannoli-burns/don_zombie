@@ -3862,61 +3862,6 @@ boolean auto_is_valid(string str)
 	return is_unrestricted(str);
 }
 
-void auto_log(string s, string color, int log_level)
-{
-	if(log_level > get_property("auto_log_level").to_int())
-	{
-		return;
-	}
-	switch(log_level)
-	{
-		case 1:
-			print("[WARNING] " + s, color);
-			break;
-		case 2:
-			print("[INFO] " + s, color);
-			break;
-		case 3:
-			print("[DEBUG] " + s, to_lower_case(color) == "red" ? "blue" : color);
-			break;
-	}
-}
-
-void auto_log_error(string s)
-{
-	print("[ERROR] " +s, "red");
-}
-
-void auto_log_warning(string s, string color)
-{
-	auto_log(s, color, 1);
-}
-
-void auto_log_warning(string s)
-{
-	auto_log(s, "orange", 1);
-}
-
-void auto_log_info(string s, string color)
-{
-	auto_log(s, color, 2);
-}
-
-void auto_log_info(string s)
-{
-	auto_log(s, "blue", 2);
-}
-
-void auto_log_debug(string s, string color)
-{
-	auto_log(s, color, 3);
-}
-
-void auto_log_debug(string s)
-{
-	auto_log(s, "black", 3);
-}
-
 boolean auto_turbo()
 {
 	return get_property("auto_turbo").to_boolean();

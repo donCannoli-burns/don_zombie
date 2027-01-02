@@ -381,5 +381,5 @@ void dz_tests() {
     dz_expect(dz_grove_victim($monster[Knight in White Satin],false,true) == $monster[whitesnake],"missing rib only");
     dz_expect(dz_grove_victim(to_monster(1220),false,false) == $monster[none],"never club a deputy");
     dz_expect(dz_grove_victim($monster[white chocolate golem],true,true) == $monster[none],"save charge with both ingredients");
-    print("[Don Zombie] PASS. All 275 offline checks passed.", "green");
+    auto_log_info("PASS. All 275 offline checks passed.", "green");
 }

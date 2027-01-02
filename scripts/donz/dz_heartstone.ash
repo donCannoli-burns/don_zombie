@@ -55,7 +55,7 @@ boolean dz_heart_cast(effect buff) {
     string pending = dz_heart_pending(buff);
     set_property(pending,dz_run_key());
     if (!auto_have_skill(sk)) {
-        print("[Don Zombie] " + sk + " unavailable while equipped. Check Heartstone unlocks.", "red");
+        auto_log_warning(sk + " unavailable while equipped. Check Heartstone unlocks.", "red");
         return false;
     }
     use_skill(1,sk);
@@ -63,7 +63,7 @@ boolean dz_heart_cast(effect buff) {
     boolean active = have_effect(buff) > 0;
     if (active && dz_heart_left(buff) == left - 1) remove_property(pending);
     else {
-        print("[Don Zombie] Could not confirm both the effect and daily count for " + sk + ". Pausing this skill for today.", "red");
+        auto_log_warning("Could not confirm both the effect and daily count for " + sk + ". Pausing this skill for today.", "red");
         if (!active && buff == $effect[Lucky!]) abort("[Don Zombie] Check Lucky! before spending another clover source.");
     }
     return active;
@@ -111,5 +111,5 @@ void dz_heart_config(string mode) {
             (get_property(dz_heart_pending(buff)) == dz_run_key() ? "paused" : dz_heart_left(buff) + " left");
         line += " | " + buff + " " + state + " (" + have_effect(buff) + " turns)";
     }
-    print(line);
+    auto_log_info(line);
 }

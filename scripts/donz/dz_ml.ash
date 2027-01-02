@@ -155,7 +155,7 @@ boolean dz_bath_try(boolean speculative) {
     remove_property("_donZ_bathPending");
     if (monster_level_adjustment() <= before)
         abort("[Don Zombie] Bloodbathed is active but Mafia still shows no ML gain. Check status before adding more ML.");
-    print("[Don Zombie] Bloodbathed for " + turns + " turns | ML " + before + " -> " + monster_level_adjustment()
+    auto_log_info("Bloodbathed for " + turns + " turns | ML " + before + " -> " + monster_level_adjustment()
         + " | cast " + (used+1) + " | cost " + dz_bath_cost(used) + " Muscle substats", "blue");
     return true;
 }
@@ -164,22 +164,22 @@ void dz_bath_status() {
     int cost = dz_bath_cost(used);
     int daily = dz_bath_limit(get_property("donZ_bczMaxCasts"));
     string why = dz_bath_block();
-    print("BCZ Blood Bath | " + (daily == 0 ? "off" : daily+" per day") + " | casts today " + (used < 0 ? "unknown" : used.to_string())
+    auto_log_info("BCZ Blood Bath | " + (daily == 0 ? "off" : daily+" per day") + " | casts today " + (used < 0 ? "unknown" : used.to_string())
         + " | Bloodbathed " + have_effect($effect[Bloodbathed]) + " turns | current ML " + monster_level_adjustment()
         + " | bonus +" + dz_bath_bonus(my_level()) + " ML | ceiling " + dz_bath_ceiling());
-    print("BCZ source " + dz_bath_source() + " | next cost " + (cost > 0 ? cost+" Muscle substats" : "outside supported range")
+    auto_log_info("BCZ source " + dz_bath_source() + " | next cost " + (cost > 0 ? cost+" Muscle substats" : "outside supported range")
         + " | " + (why == "" ? "available for explicit quest ML" : why));
     if (dz_softcore_zombie() && dz_slope_pending(my_level(),internalQuestStatus("questL08Trapper")))
-        print("Routine Blood Bath on hold until you clear the mountain. Existing turns run out naturally.");
+        auto_log_info("Routine Blood Bath on hold until you clear the mountain. Existing turns run out naturally.");
 }
 void dz_bath_config(string setting) {
     if (setting != "" && my_id().to_int() <= 0) {
-        print("Log in before changing the character's Blood Bath limit.", "red");
+        auto_log_error("Log in before changing the character's Blood Bath limit.");
         return;
     }
     if (setting == "off") setting = "0";
     if (setting == "auto") remove_property("donZ_bczMaxCasts");
     else if (find(create_matcher("^[0-5]$",setting))) set_property("donZ_bczMaxCasts",setting);
-    else if (setting != "") { print("Use don_zombie ml [auto|off|0-5]. Settings unchanged.", "red"); return; }
+    else if (setting != "") { auto_log_error("Use don_zombie ml [auto|off|0-5]. Settings unchanged."); return; }
     dz_bath_status();
 }

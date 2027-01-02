@@ -83,14 +83,14 @@ void dz_diner_observe(int id, string page) {
             set_property("donZ_dinerPosition",pos);
             set_property("donZ_diner_hunter",total);
             set_property("donZ_dinerTriples",triples);
-            print("[Don Zombie] Diner +" + qty + " hunter brain" + (qty == 1 ? "" : "s") +
+            auto_log_info("Diner +" + qty + " hunter brain" + (qty == 1 ? "" : "s") +
                 (triple ? " | 3 including the original" : "") + " | copies this run " + total, "green");
         }
     }
     if (!dz_hunter_drop(id,page)) {
         if (dz_hunter_left() > 0 && dz_other_food(page)) {
             set_property("donZ_foodDue",0);
-            print("[Don Zombie] Another food dropped. Resuming normal quest order.", "blue");
+            auto_log_warning("Another food dropped. Resuming normal quest order.", "blue");
         }
         return;
     }
@@ -100,5 +100,5 @@ void dz_diner_observe(int id, string page) {
     if (get_property("donZ_foodRun") == dz_run_key() && get_property("donZ_foodDue").to_int() == due) return;
     set_property("donZ_foodRun",dz_run_key());
     set_property("donZ_foodDue",due);
-    print("[Don Zombie] Hunter brain dropped | Diner in " + distance + " train advances.", "blue");
+    auto_log_info("Hunter brain dropped | Diner in " + distance + " train advances.", "blue");
 }

@@ -1532,8 +1532,8 @@ boolean adventureFailureHandler()
 			}
 			else
 			{
-				print("You can bypass this once by executing the gCLI command:", "blue");
-				print("set auto_newbieOverride = true", "blue");
+				auto_log_warning("You can bypass this once by executing the gCLI command:", "blue");
+				auto_log_warning("set auto_newbieOverride = true", "blue");
 				abort("We have spent " + place.turns_spent + " turns at '" + place + "' and that is bad... aborting.");
 			}
 		}
@@ -1940,7 +1940,7 @@ boolean doTasks()
 	// Check if rollover's coming up soon
 	if(almostRollover())
 	{
-		print("Rollover's coming!  Gotta consume what we can and go to bed!", "red");
+		auto_log_warning("Rollover's coming!  Gotta consume what we can and go to bed!", "red");
 		// How much organ space left?  If none, go to bed
 		float organ_space = consumptionProgress();
 		auto_log_debug(`{organ_space} organ space`, "blue");
@@ -2302,7 +2302,7 @@ void auto_begin()
             dz_guard();
             dz_idle();
             lastResume = my_turncount();
-            print("[Don Zombie] Bedtime restored playable adventures. Resuming quests.", "blue");
+            auto_log_info("Bedtime restored playable adventures. Resuming quests.", "blue");
             continue;
         }
         dz_print_completed();
@@ -2426,11 +2426,11 @@ void main(string... raw) {
         if (!dz_current() || dz_done(dz_state()) || get_property("donZ_hunter").to_int() >= 8 || my_path() != $path[Zombie Slayer])
             abort("No eligible pending attempt. A defeated deputy will not return.");
         dz_record("waiting");
-        print("Re-armed. Use don_zombie run when ready.");
+        auto_log_info("Re-armed. Use don_zombie run when ready.");
         return;
     case "waive":
         dz_start(true);
-        print("Pistol state = " + dz_state() + ". Use don_zombie run when ready.");
+        auto_log_info("Pistol state = " + dz_state() + ". Use don_zombie run when ready.");
         return;
     case "run":
         dz_start(false);
@@ -2444,7 +2444,7 @@ void main(string... raw) {
             safe_preference_reset_wrapper(3);
         } finally {
             set_property("donZ_goal",old_goal);
-            print("[Don Zombie] Pistol " + dz_state() + " | day " + my_daycount() + " | turns " + my_turncount() + " | pulls left " + pulls_remaining() + dz_pistol_note(), "blue");
+            auto_log_info("Pistol " + dz_state() + " | day " + my_daycount() + " | turns " + my_turncount() + " | pulls left " + pulls_remaining() + dz_pistol_note(), "blue");
         }
         return;
     default: dz_help(); return;

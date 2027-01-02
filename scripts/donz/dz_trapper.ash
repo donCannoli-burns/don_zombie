@@ -655,10 +655,10 @@ boolean L8_trapperNinjaLair()
 		return false;
 	}
 	if (ninjaItemsRemaining() < 1) {
-		print("Have all the ninja climbing gear but not enough cold res to climb the peak","red");
-		print("Finish the peak yourself then run autoscend again","red");
-		print("If you wish to have autoscend ignore this and go do other stuff then enter in gCLI:","red");
-		print("set _auto_skip_L8_trapperGroar = true","red");
+		auto_log_error("Have all the ninja climbing gear but not enough cold res to climb the peak");
+		auto_log_error("Finish the peak yourself then run autoscend again");
+		auto_log_error("If you wish to have autoscend ignore this and go do other stuff then enter in gCLI:");
+		auto_log_error("set _auto_skip_L8_trapperGroar = true");
 		abort();
 	}
 	if(get_property("auto_L8_ninjaAssassinFail").to_boolean()) // we cannot survive against assassins
@@ -829,11 +829,11 @@ boolean L8_trapperGroar()
 			// boss is still alive yet no adv was spent. most likely scenario is that our cold res was too low. maybe free combat?
 			if(get_property("_auto_inf_counter").to_int() > 5)
 			{
-				print("We are stuck trying to adventure in [Mist-shrouded Peak] and failing repeatedly","red");
-				print("Probably a problem with cold res. Please report this issue.","red");
-				print("Finish the peak yourself then run autoscend again","red");
-				print("If you wish to have autoscend ignore this and go do other stuff then enter in gCLI:","red");
-				print("set _auto_skip_L8_trapperGroar = true","red");
+				auto_log_error("We are stuck trying to adventure in [Mist-shrouded Peak] and failing repeatedly");
+				auto_log_error("Probably a problem with cold res. Please report this issue.");
+				auto_log_error("Finish the peak yourself then run autoscend again");
+				auto_log_error("If you wish to have autoscend ignore this and go do other stuff then enter in gCLI:");
+				auto_log_error("set _auto_skip_L8_trapperGroar = true");
 				abort();
 			}
 		}

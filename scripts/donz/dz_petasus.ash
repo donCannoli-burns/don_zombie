@@ -47,6 +47,6 @@ void dz_petasus_config(string mode) {
     else if (storage_amount(hat) > 0) state = "in storage";
     else if (item_amount(to_item(12530)) > 0) state = "still packaged";
     string overrideHat = get_property("auto_equipment_override_hat");
-    print("Pegasus petasus | preference " + (dz_petasus_on() ? "on" : "off") + " | " + state +
+    auto_log_info("Pegasus petasus | preference " + (dz_petasus_on() ? "on" : "off") + " | " + state +
         (overrideHat == "" ? "" : " | hat override " + overrideHat));
 }

@@ -78,36 +78,36 @@ int dz_on_hand(item it) {
     return item_amount(it) + equipped_amount(it) + storage_amount(it);
 }
 void dz_preflight() {
-    print("Softcore Zombie Slayer | pre-ascension checks", "blue");
+    auto_log_info("Softcore Zombie Slayer | pre-ascension checks", "blue");
     int clan = get_clan_id();
     boolean key = item_amount($item[Clan VIP Lounge key]) > 0;
-    print("Sheriff | " + (clan > 0 ? get_clan_name()+" (#"+clan+")" : "no clan") +
+    auto_log_info("Sheriff | " + (clan > 0 ? get_clan_name()+" (#"+clan+")" : "no clan") +
         " | VIP key " + (key ? "yes" : "missing") + " | prop picks used today " + get_property("_photoBoothEquipment").to_int()+"/3");
-    if (clan > 0 && key) print("Photo booth | " + ((get_clan_lounge() contains $item[photo booth sized crate]) ? "installed" : "not detected"));
+    if (clan > 0 && key) auto_log_info("Photo booth | " + ((get_clan_lounge() contains $item[photo booth sized crate]) ? "installed" : "not detected"));
     dz_heart_config("");
     dz_petasus_config("");
     dz_bells_status();
-    print("Workshed | " + get_workshed() + " | train mode " + dz_train_mode() + " | Blood Bath cap " + dz_bath_limit(get_property("donZ_bczMaxCasts")) + "/day");
+    auto_log_info("Workshed | " + get_workshed() + " | train mode " + dz_train_mode() + " | Blood Bath cap " + dz_bath_limit(get_property("donZ_bczMaxCasts")) + "/day");
     foreach gem in $items[blood cubic zirconia,Peridot of Peril,Heartstone] {
         boolean mounted = auto_isInEternityCodpiece(gem);
-        print("Automatic pull | " + gem + " | " + (mounted ? "socketed, scheduled for removal" : (dz_on_hand(gem)>0 ? "owned" : "not detected")));
+        auto_log_info("Automatic pull | " + gem + " | " + (mounted ? "socketed, scheduled for removal" : (dz_on_hand(gem)>0 ? "owned" : "not detected")));
     }
     int candidates = 0;
     foreach i,it in dz_openers() {
         if (dz_on_hand(it) < 1 || candidates >= 3) continue;
         candidates++;
-        print("Projected opener " + candidates + " | " + it);
+        auto_log_info("Projected opener " + candidates + " | " + it);
     }
-    print("Opening pull candidates " + candidates + "/3 | separate bridge box " + dz_on_hand($item[smut orc keepsake box]) +
+    auto_log_info("Opening pull candidates " + candidates + "/3 | separate bridge box " + dz_on_hand($item[smut orc keepsake box]) +
         " | final eligibility checked after ascension");
-    if (get_auto_attack() != 0) print("Before running use autoattack 0.", "red");
-    if (get_property("auto_turbo").to_boolean()) print("Before running use set auto_turbo = false.", "red");
+    if (get_auto_attack() != 0) auto_log_warning("Before running use autoattack 0.", "red");
+    if (get_property("auto_turbo").to_boolean()) auto_log_warning("Before running use set auto_turbo = false.", "red");
 }
 void dz_cod_sim(item [int] plan, boolean preview) {
     if (!dz_cod_available()) return;
-    print((preview ? "Planned" : "Verified") + " Codpiece | " + dz_cod_stats(plan), "blue");
+    auto_log_info((preview ? "Planned" : "Verified") + " Codpiece | " + dz_cod_stats(plan), "blue");
     if (!can_equip($item[The Eternity Codpiece])) {
-        print("Equipment simulation skipped. The Codpiece must be available and wearable.", "red");
+        auto_log_warning("Equipment simulation skipped. The Codpiece must be available and wearable.", "red");
         return;
     }
     // Scope 0 with the string filter is SPECULATE_INVENTORY. Only consider
@@ -116,15 +116,15 @@ void dz_cod_sim(item [int] plan, boolean preview) {
     boolean seen = have_equipped($item[The Eternity Codpiece]);
     foreach i,rec in maximize(expr,0,0,0,"equip") if (rec.item == $item[The Eternity Codpiece]) seen = true;
     if (!seen) {
-        print("Mafia could not verify the Codpiece in its accessory simulation. Check the current gear restrictions.", "red");
+        auto_log_warning("Mafia could not verify the Codpiece in its accessory simulation. Check the current gear restrictions.", "red");
         return;
     }
-    print("Accessory sim with current sockets | Item Drop " + simValue("Item Drop") + "% | Initiative " +
+    auto_log_info("Accessory sim with current sockets | Item Drop " + simValue("Item Drop") + "% | Initiative " +
         simValue("Initiative") + "% | Cold Resistance " + simValue("Cold Resistance") + " | Pool Skill " + simValue("Pool Skill"));
-    print("Current character and effects only. The projected socket bonuses above are independent of aftercore gear.");
+    auto_log_info("Current character and effects only. The projected socket bonuses above are independent of aftercore gear.");
 }
 void dz_prep(string profile, boolean preview) {
-    if (my_id().to_int() <= 0) { print("Log in before preparing a run.", "red"); return; }
+    if (my_id().to_int() <= 0) { auto_log_error("Log in before preparing a run."); return; }
     dz_idle();
     if (!preview && !dz_can_prep()) abort("[Don Zombie] Codpiece changes require aftercore with the king freed. Use don_zombie prep sim to inspect.");
     boolean apply = !preview && dz_cod_available();
@@ -136,22 +136,22 @@ void dz_prep(string profile, boolean preview) {
         }
         item [int] current = dz_mounted();
         plan = dz_plan_cod(profile,current,get_inventory());
-        print("Codpiece | " + profile + (apply ? " | loading" : " | preview"),"blue");
-        for i from 1 to 5 print("  " + i + "  " + current[i] + (current[i]==plan[i] ? " (keep)" : " -> "+plan[i]));
+        auto_log_info("Codpiece | " + profile + (apply ? " | loading" : " | preview"),"blue");
+        for i from 1 to 5 auto_log_info("  " + i + "  " + current[i] + (current[i]==plan[i] ? " (keep)" : " -> "+plan[i]));
         int shortItems = max(0,(profile=="items" ? 5 : 3) - dz_copies(plan,$item[massive gemstone]));
         int shortMix = profile=="items" ? 0 : max(0,2 - dz_copies(plan,dz_mix(profile)));
         if (shortItems > 0 || shortMix > 0) {
-            if (shortItems > 0) print("Short by " + shortItems + " x massive gemstone.", "red");
-            if (shortMix > 0) print("Short by " + shortMix + " x " + dz_mix(profile) + ".", "red");
-            print("Using available substitutes or keeping spare gems. Check the five slots above.", "red");
+            if (shortItems > 0) auto_log_warning("Short by " + shortItems + " x massive gemstone.", "red");
+            if (shortMix > 0) auto_log_warning("Short by " + shortMix + " x " + dz_mix(profile) + ".", "red");
+            auto_log_warning("Using available substitutes or keeping spare gems. Check the five slots above.", "red");
         }
         if (apply) dz_apply_cod(plan);
     } finally {
         if (apply && handling_choice() && last_choice()==1588) visit_url("main.php");
     }
     dz_idle();
-    if (!dz_cod_available()) print("No Eternity Codpiece available. Nothing was loaded.", "red");
+    if (!dz_cod_available()) auto_log_warning("No Eternity Codpiece available. Nothing was loaded.", "red");
     dz_preflight();
     dz_cod_sim(plan,!apply);
-    print("No ascension started. Ascend manually when ready, then run don_zombie status.");
+    auto_log_info("No ascension started. Ascend manually when ready, then run don_zombie status.");
 }

@@ -117,7 +117,7 @@ void dz_train_route() {
     string page = visit_url("campground.php?action=workshed");
     if (!handling_choice() || last_choice() != 1485) {
         if (handling_choice()) abort("[Don Zombie] Unexpected workshed choice. Review in relay.");
-        print("[Don Zombie] Train controls not found. Keeping the existing layout.", "red");
+        auto_log_warning("Train controls not found. Keeping the existing layout.", "red");
         return;
     }
     // Mafia resyncs position, lockout and slots when visiting the workshed.
@@ -135,31 +135,31 @@ void dz_train_route() {
     if (handling_choice() || get_property("trainsetConfiguration") != desired)
         abort("[Don Zombie] Could not verify the train layout. Check the workshed and don_zombie train before resuming.");
     if (pending > 0) set_property("donZ_foodDue",pos+dz_diner_distance(desired,pos));
-    print("[Don Zombie] Train layout confirmed | " + desired,"green");
+    auto_log_info("Train layout confirmed | " + desired,"green");
 }
 void dz_train_status() {
     string mode = dz_train_mode();
-    print("Train mode " + mode + " | Diner hunter copies " + dz_diner_total() + " | observed triples " + dz_triples());
+    auto_log_info("Train mode " + mode + " | Diner hunter copies " + dz_diner_total() + " | observed triples " + dz_triples());
     if (my_id().to_int() <= 0 || get_workshed() != $item[model train set]) {
-        print("No active model train set detected.");
+        auto_log_info("No active model train set detected.");
         return;
     }
     int pos = get_property("trainsetPosition").to_int();
     string layout = get_property("trainsetConfiguration");
     int distance = dz_diner_distance(layout,pos);
-    print("Track " + (layout == "" ? "unknown" : layout));
-    print("Diner " + (distance == 0 ? "not configured" : "in " + distance + " train advances") +
+    auto_log_info("Track " + (layout == "" ? "unknown" : layout));
+    auto_log_info("Diner " + (distance == 0 ? "not configured" : "in " + distance + " train advances") +
         " | reconfigure in " + dz_train_wait(pos,get_property("lastTrainsetConfiguration").to_int()) + " advances");
     if (distance > 0 && dz_diner_doubled(layout))
-        print(distance == 1 ? "Diner next | coal precedes it." : "Coal Hopper in " + (distance-1) + " train advances | ideal hunter fight.");
-    if (dz_hunter_left() > 0) print("Hunter brain pending | ordinary food drops can replace it.");
+        auto_log_info(distance == 1 ? "Diner next | coal precedes it." : "Coal Hopper in " + (distance-1) + " train advances | ideal hunter fight.");
+    if (dz_hunter_left() > 0) auto_log_warning("Hunter brain pending | ordinary food drops can replace it.");
     if (my_path() == $path[Zombie Slayer] && !in_hardcore() && dz_manage_train())
-        print("Preferred layout when available | " + dz_train_plan());
+        auto_log_info("Preferred layout when available | " + dz_train_plan());
 }
 void dz_train_config(string value) {
     if (value != "") {
-        if (!($strings[auto,brains,stock,off] contains value)) { print("Use don_zombie train [auto|brains|stock|off]. Settings unchanged.","red"); return; }
-        if (my_id().to_int() <= 0) { print("Log in to set the train mode.","red"); return; }
+        if (!($strings[auto,brains,stock,off] contains value)) { auto_log_error("Use don_zombie train [auto|brains|stock|off]. Settings unchanged."); return; }
+        if (my_id().to_int() <= 0) { auto_log_error("Log in to set the train mode."); return; }
         set_property("donZ_trainMode",value);
     }
     dz_train_status();

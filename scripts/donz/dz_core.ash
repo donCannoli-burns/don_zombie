@@ -5,6 +5,61 @@
 // Changes: Softcore Zombie Slayer setup, gear and combat protection, supply
 // verification, pull priorities, skill route, horde checks, BCZ Blood Bath, Diner routing, Codpiece setup and prism controls.
 // Don Zombie | Shared state. No adventure or network actions at import.
+void auto_log(string s, string color, int log_level)
+{
+	if(log_level > get_property("auto_log_level").to_int())
+	{
+		return;
+	}
+	switch(log_level)
+	{
+		case 1:
+			print("[WARNING] " + s, color);
+			break;
+		case 2:
+			print("[INFO] " + s, color);
+			break;
+		case 3:
+			print("[DEBUG] " + s, to_lower_case(color) == "red" ? "blue" : color);
+			break;
+	}
+}
+
+void auto_log_error(string s)
+{
+	print("[ERROR] " +s, "red");
+}
+
+void auto_log_warning(string s, string color)
+{
+	auto_log(s, color, 1);
+}
+
+void auto_log_warning(string s)
+{
+	auto_log(s, "orange", 1);
+}
+
+void auto_log_info(string s, string color)
+{
+	auto_log(s, color, 2);
+}
+
+void auto_log_info(string s)
+{
+	auto_log(s, "blue", 2);
+}
+
+void auto_log_debug(string s, string color)
+{
+	auto_log(s, color, 3);
+}
+
+void auto_log_debug(string s)
+{
+	auto_log(s, "black", 3);
+}
+
 string dz_run_key() {
     return my_id() + "/" + my_ascensions();
 }
@@ -121,10 +176,10 @@ void dz_record(string state) {
     if (state == dz_state()) return;
     set_property("donZ_pistol",state);
     set_property("donZ_turn",my_turncount());
-    if (state == "donated") print("[Don Zombie] Sheriff pistol supplies confirmed for clan #" + get_property("donZ_clan") + " (+2%). Quest routing continues.", "green");
-    else if (state == "unlocked") print("[Don Zombie] The clan already has enough Sheriff pistol supplies.", "green");
-    else if (state == "unverified") print("[Don Zombie] No confirmed pistol contribution. Check the combat log and the booth.", "red");
-    else print("[Don Zombie] Pistol status = " + state, "blue");
+    if (state == "donated") auto_log_info("Sheriff pistol supplies confirmed for clan #" + get_property("donZ_clan") + " (+2%). Quest routing continues.", "green");
+    else if (state == "unlocked") auto_log_info("The clan already has enough Sheriff pistol supplies.", "green");
+    else if (state == "unverified") auto_log_error("No confirmed pistol contribution. Check the combat log and the booth.");
+    else auto_log_info("Pistol status = " + state, "blue");
 }
 void dz_guard() {
     if (!dz_current() || my_path() != $path[Zombie Slayer] || in_hardcore() || get_property("kingLiberated").to_boolean())
@@ -153,7 +208,7 @@ void dz_check_gear(location where) {
     // Never undo an incompatible quest loadout or proceed on an equip result alone.
     if (dz_locked_offhand == $item[photo booth supply list] && where != $location[The Haunted Boiler Room] &&
         weapon_hands(equipped_item($slot[weapon])) <= 1 && item_amount($item[photo booth supply list]) > 0) {
-        print("[Don Zombie] Restoring the supply list after a late gear change at " + where + ".", "blue");
+        auto_log_warning("Restoring the supply list after a late gear change at " + where + ".", "blue");
         if (equip($slot[off-hand],$item[photo booth supply list]) && dz_armed()) return;
     }
     abort("[Don Zombie] Could not verify the supply list at " + where + ". Weapon " +
@@ -214,5 +269,5 @@ void dz_finish(string goal) {
     }
     if (handling_choice() || my_class().to_string() != goal || !get_property("kingLiberated").to_boolean())
         abort("[Don Zombie] Could not verify liberation and class. Check relay before doing anything else.");
-    print("[Don Zombie] King freed. Aftercore class = " + goal + ". Stopping here.", "green");
+    auto_log_info("King freed. Aftercore class = " + goal + ". Stopping here.", "green");
 }

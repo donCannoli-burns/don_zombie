@@ -56,7 +56,7 @@ void dz_rift_status() {
     string quest = get_property("questRufus");
     if (quest == "") quest = "unknown";
     if (quest == "started" || quest == "step1") quest += " " + get_property("rufusQuestType") + " " + get_property("rufusQuestTarget");
-    print("[Don Zombie] Normal runs skip Rifts | Rufus " + quest + " | entrance " +
+    auto_log_info("Normal runs skip Rifts | Rufus " + quest + " | entrance " +
         dz_rift_entrance(get_property("shadowRiftIngress")) + " | Shadow Affinity " + have_effect($effect[Shadow Affinity]) +
         " | fights today " + get_property("_shadowRiftCombats").to_int() + " | until choice " + get_property("encountersUntilSRChoice").to_int());
 }
@@ -108,11 +108,11 @@ void dz_rift_free() {
     dz_idle();
     location loc = dz_rift_entrance(get_property("shadowRiftIngress"));
     int budget = min(11,have_effect($effect[Shadow Affinity]));
-    if (budget <= 0) { print("[Don Zombie] " + dz_rift_reason(),"blue"); return; }
+    if (budget <= 0) { auto_log_warning(dz_rift_reason(),"blue"); return; }
     for (int i=0; i<budget; i++) {
         dz_guard();
         string reason = dz_rift_ready(loc);
-        if (reason != "") { print("[Don Zombie] " + reason,"blue"); return; }
+        if (reason != "") { auto_log_warning(reason,"blue"); return; }
         int affinity = have_effect($effect[Shadow Affinity]);
         int turns = my_turncount();
         int adv = my_adventures();
@@ -120,14 +120,14 @@ void dz_rift_free() {
         int fights = get_property("_shadowRiftCombats").to_int();
         int remaining = get_property("encountersUntilSRChoice").to_int();
         dz_rift_last_hp = 0;
-        print("[Don Zombie] Free fight at " + loc + " | Affinity " + affinity,"blue");
+        auto_log_info("Free fight at " + loc + " | Affinity " + affinity,"blue");
         if (!adv1(loc,-1,"dz_rift_combat")) abort("[Don Zombie] Rift request failed. Check relay.");
         dz_idle();
         if (!dz_rift_progress(my_turncount()-turns,adv-my_adventures(),horde-my_mp(),
             get_property("_shadowRiftCombats").to_int()-fights,remaining-get_property("encountersUntilSRChoice").to_int()))
             abort("[Don Zombie] Free Rift progress unconfirmed or a resource was spent. No retry. Check relay.");
         if (have_effect($effect[Shadow Affinity]) >= affinity) {
-            print("[Don Zombie] Shadow Affinity did not count down. Stopping before another fight.","red");
+            auto_log_error("Shadow Affinity did not count down. Stopping before another fight.");
             return;
         }
     }

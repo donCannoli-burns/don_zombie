@@ -40,7 +40,7 @@ void dz_bells_status() {
         if (plan == "tune") plan = "keep Muscle selected on run";
         info += " | " + plan;
     }
-    print(info);
+    auto_log_info(info);
 }
 // Choice 1643 stores the passive in the upper four bits and the demon in the low three.
 int dz_bells_value(string page) {
@@ -67,7 +67,7 @@ void dz_bells_setup() {
     dz_guard();
     dz_idle();
     if (plan == "install") {
-        print("[Don Zombie] No train available. Installing Hell's Bell Choir for Muscle.", "blue");
+        auto_log_warning("No train available. Installing Hell's Bell Choir for Muscle.", "blue");
         if (!use(1,dz_choir()) || get_workshed() != dz_choir())
             abort("[Don Zombie] Could not confirm Choir installation. Check your workshed before resuming.");
         dz_idle();
@@ -86,5 +86,5 @@ void dz_bells_setup() {
     dz_idle();
     if (target < 0 || current != target || !dz_bells_muscle(get_property("hellsBellChoirBells")))
         abort("[Don Zombie] Could not confirm Muscle on Hell's Bell Choir. Check it in relay or use don_zombie bells off.");
-    print("[Don Zombie] Hell's Bell Choir confirmed | Muscle substats | demon selection preserved", "green");
+    auto_log_info("Hell's Bell Choir confirmed | Muscle substats | demon selection preserved", "green");
 }

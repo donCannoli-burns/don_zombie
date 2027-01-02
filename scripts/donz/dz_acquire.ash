@@ -629,7 +629,7 @@ int handlePulls(int day)
             if (it == $item[Buddy Bjorn] && !pathHasFamiliar()) continue;
             if (pullXWhenHaveY(it,1,0) && item_amount(it) > 0) used += 1;
         }
-        print("[Don Zombie] Opening gear pulls = " + used + ". Remaining pulls = " + pulls_remaining(), "blue");
+        auto_log_info("Opening gear pulls = " + used + ". Remaining pulls = " + pulls_remaining(), "blue");
     }
 
 	// do this regardless of day if we still need to complete the bridge.

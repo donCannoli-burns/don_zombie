@@ -18,7 +18,7 @@ void main(string event, string meta, string page) {
     if (won && lvl > get_property("donZ_hunter").to_int()) {
         set_property("donZ_hunter",lvl);
         set_property("donZ_hunterTurn",my_turncount());
-        print("[Don Zombie] Hunter " + lvl + " defeated at turn " + my_turncount() + ".", "blue");
+        auto_log_info("Hunter " + lvl + " defeated at turn " + my_turncount() + ".", "blue");
     }
     if (dz_done(dz_state())) return;
     if (id == 1220) {

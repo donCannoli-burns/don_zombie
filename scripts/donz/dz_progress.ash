@@ -32,7 +32,7 @@ void dz_print_completed() {
     if (my_path() != $path[Zombie Slayer]) return;
     string [string] stages;
     foreach key in dz_council_names() stages[key] = get_property("quest" + key);
-    print("[Don Zombie] Council quests finished through L12 | " + dz_completed_council(stages));
+    auto_log_info("Council quests finished through L12 | " + dz_completed_council(stages));
 }
 string dz_open_council() {
     string open = "";
@@ -87,22 +87,22 @@ void dz_check_diary() {
     dz_diary_checked = true;
     // Recover any later steps from the quest log before asking Mafia to parse
     // the reusable diary. Never write quest preferences or count a read as a turn.
-    print("[Don Zombie] Checking missing Copperhead quests against the quest log.", "blue");
+    auto_log_warning("Checking missing Copperhead quests against the quest log.", "blue");
     if (!cli_execute("refresh quests") || !dz_diary_gap()) return;
     dz_guard();
     dz_idle();
     if (dz_charm_conflict(get_property("questL11Shen"), get_property("questL11Ron"),
         item_amount($item[7178]) + closet_amount($item[7178]) > 0,
         item_amount($item[7186]) + closet_amount($item[7186]) > 0)) {
-        print("[Don Zombie] A Copperhead Charm disagrees with the quest log. Check the Talisman before repeating either branch.", "red");
+        auto_log_error("A Copperhead Charm disagrees with the quest log. Check the Talisman before repeating either branch.");
         return;
     }
     if (item_amount($item[2044]) < 1) {
-        print("[Don Zombie] Missing your father's MacGuffin diary in inventory.", "red");
+        auto_log_error("Missing your father's MacGuffin diary in inventory.");
         return;
     }
     use(1,$item[2044]);
-    print("[Don Zombie] Reread MacGuffin diary | Shen " + get_property("questL11Shen") +
+    auto_log_info("Reread MacGuffin diary | Shen " + get_property("questL11Shen") +
         " | Ron " + get_property("questL11Ron"), dz_diary_gap() ? "red" : "blue");
 }
 
@@ -110,22 +110,22 @@ void dz_quest_status() {
     if (my_path() != $path[Zombie Slayer]) return;
     dz_print_completed();
     string open = dz_open_council();
-    print("[Don Zombie] Council through L12 | " + (open == "" ? "complete" : open) +
+    auto_log_info("Council through L12 | " + (open == "" ? "complete" : open) +
         " | Tower " + get_property("questL13Final") + " | auto_stayInRun " + get_property("auto_stayInRun").to_boolean());
     if (get_property("questL11MacGuffin") != "step2") return;
-    print("[Don Zombie] MacGuffin | " + dz_branches());
-    print("[Don Zombie] Quest items | " + dz_staff_stock());
+    auto_log_info("MacGuffin | " + dz_branches());
+    auto_log_info("Quest items | " + dz_staff_stock());
     if (get_property("questL11Palindome") != "finished") {
-        print("[Don Zombie] Diary " + item_amount($item[2044]) + " | Shen charm " + item_amount($item[7178]) +
+        auto_log_info("Diary " + item_amount($item[2044]) + " | Shen charm " + item_amount($item[7178]) +
             " | Ron charm " + item_amount($item[7186]) + " | Talisman " +
             (item_amount($item[486]) + equipped_amount($item[486],true)) + " | in closet " + closet_amount($item[486]));
-        if (internalQuestStatus("questL11Palindome") >= 1) print(dz_stew_stock());
-        if (dz_diary_gap()) print(dz_diary_checked ?
-            "[Don Zombie] Copperhead progress still missing. Check the diary and quest log in relay before resuming." :
-            "[Don Zombie] Missing Copperhead progress. Run will check the quest log and reread the diary if needed.", "blue");
+        if (internalQuestStatus("questL11Palindome") >= 1) auto_log_info(dz_stew_stock());
+        if (dz_diary_gap()) auto_log_warning(dz_diary_checked ?
+            "Copperhead progress still missing. Check the diary and quest log in relay before resuming." :
+            "Missing Copperhead progress. Run will check the quest log and reread the diary if needed.", "blue");
     }
     if (get_property("questL11Pyramid") == "step3")
-        print("[Don Zombie] Pyramid position " + get_property("pyramidPosition") +
+        auto_log_info("Pyramid position " + get_property("pyramidPosition") +
             " | bomb used " + get_property("pyramidBombUsed"));
 }
 
@@ -138,7 +138,7 @@ boolean dz_no_task() {
     dz_guard();
     dz_idle();
     dz_stalled = true;
-    print("[Don Zombie] No eligible task with " + my_adventures() + " adventures left. Skipping bedtime and mail cleanup.", "red");
+    auto_log_error("No eligible task with " + my_adventures() + " adventures left. Skipping bedtime and mail cleanup.");
     dz_quest_status();
     dz_war_status();
     return false;

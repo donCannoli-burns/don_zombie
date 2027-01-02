@@ -105,7 +105,6 @@ boolean lureMinions(int target)
 	boolean lure(int x, int type) {  // type is both choice and number of minions per brain, up to 3.
 		// How many times do I do this to reach target?
 		x = min(ceil(to_float(target - my_mp()) / type), x);
-		//if(Verbosity > 2) print("Using "+x+" brains of level "+ type);
 		if(x > 0) {
 			if(!exchanged) // Start choice adventure first time only
 				visit_url("runskillz.php?action=Skillz&whichskill=12002&pwd&quantity=1&targetplayer="+my_id());
@@ -145,7 +144,6 @@ boolean summonMinions(int target, int meat_reserve)
 	if(auto_have_skill($skill[Summon Horde])) {
 		x = ceil(x / 12.0);
 		x = min((my_meat() - meat_reserve) / 1000, x);
-		//if(Verbosity > 2) print("Summoning a horde "+ x+" times");
 		if(x > 0) {
 			visit_url("runskillz.php?action=Skillz&whichskill=12026&pwd&quantity=1&targetplayer="+my_id());
 			for cast from 1 to x
@@ -156,7 +154,6 @@ boolean summonMinions(int target, int meat_reserve)
 	else
 	{
 		x = min((my_meat() - meat_reserve) / 100, x);
-		//if(Verbosity > 2) print("Summoning "+x+" minions");
 		if(x > 0) {
 			visit_url("runskillz.php?action=Skillz&whichskill=12021&pwd&quantity=1&targetplayer="+my_id());
 			visit_url("choice.php?pwd&whichchoice=600&option=1&quantity=" + x);

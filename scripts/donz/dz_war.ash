@@ -30,18 +30,18 @@ void dz_war_status() {
     string side = auto_warSide();
     string uniform = dz_field_uniform(dz_field(side));
     string missing = dz_war_missing(uniform);
-    print("[Don Zombie] " + (stage == 0 ? "Before war" : "War gear") + " | " + uniform +
+    auto_log_info((stage == 0 ? "Before war" : "War gear") + " | " + uniform +
         (missing == "" ? " available" : " | missing " + missing));
     if (stage == 0) return;
     item flyers = dz_war_flyer(side);
-    print("[Don Zombie] Island war | " + side + " | defeated " + (1000-auto_warEnemiesRemaining()) +
+    auto_log_info("Island war | " + side + " | defeated " + (1000-auto_warEnemiesRemaining()) +
         "/1000 | sidequests " + auto_warSideQuestsDone() + "/6 | Arena " + get_property("sidequestArenaCompleted") +
         " | " + flyers + " " + item_amount(flyers) + " | flyer ML " + get_property("flyeredML").to_int() +
         "/10000" + (get_property("auto_ignoreFlyer").to_boolean() ? " (ignored)" : ""));
     string credit = "";
     foreach q in $strings[Junkyard,Lighthouse,Orchard,Nuns,Farm]
         credit += q + " " + get_property("sidequest" + q + "Completed") + " | ";
-    print("[Don Zombie] " + credit + "kills per battle " + auto_warKillsPerBattle());
+    auto_log_info(credit + "kills per battle " + auto_warKillsPerBattle());
 }
 // Autoscend numbers WarPlan bits in unlock order for each uniform. The first
 // three quests are always accessible. Preserve every other reachable wait.
@@ -106,7 +106,7 @@ boolean dz_war_recover() {
     if (score != dz_flyer_score) dz_flyer_misses = 0;
     dz_flyer_score = score;
     if (dz_flyer_try(score,item_amount(dz_war_flyer(side)) > 0,dz_flyer_misses)) {
-        print("[Don Zombie] Arena is holding up the battlefield. Checking free fights and the turn cost of flyering (" + score + "/10000).", "blue");
+        auto_log_warning("Arena is holding up the battlefield. Checking free fights and the turn cost of flyering (" + score + "/10000).", "blue");
         int turns = my_turncount();
         int adv = my_adventures();
         // This helper tries free fights first, then compares the cost of a
@@ -117,7 +117,7 @@ boolean dz_war_recover() {
         if (acted || turns != my_turncount() || adv != my_adventures() || score != after) {
             if (after <= score) dz_flyer_misses++;
             else dz_flyer_misses = 0;
-            print("[Don Zombie] Arena flyer ML " + score + " -> " + after + "/10000");
+            auto_log_info("Arena flyer ML " + score + " -> " + after + "/10000");
             return true;
         }
     }
@@ -125,7 +125,7 @@ boolean dz_war_recover() {
     // earn credit. Return to normal routing after one battlefield encounter.
     dz_guard();
     if (!auto_unreservedAdvRemaining() || get_property("_auto_doneToday").to_boolean()) return false;
-    print("[Don Zombie] No useful flyer fight. Continuing on " + dz_field(side) + " | " + remaining + " enemies left.", "blue");
+    auto_log_warning("No useful flyer fight. Continuing on " + dz_field(side) + " | " + remaining + " enemies left.", "blue");
     equipWarOutfit();
     return dz_field_step();
 }

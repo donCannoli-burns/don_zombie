@@ -15,13 +15,13 @@ boolean dz_have_gem() {
     return item_amount($item[Mega Gem]) + equipped_amount($item[Mega Gem]) > 0;
 }
 string dz_stew_stock() {
-    string line = "[Don Zombie] Mega Gem | " + get_property("questL11Palindome");
+    string line = "Mega Gem | " + get_property("questL11Palindome");
     foreach it in $items[bird rib,lion oil,wet stew,stunt nuts,wet stunt nut stew,Mega Gem]
         line += " | " + it + " " + (item_amount(it) + equipped_amount(it));
     return line;
 }
 void dz_stew_stop(string reason) {
-    print(dz_stew_stock(),"red");
+    auto_log_error(dz_stew_stock());
     abort("[Don Zombie] " + reason + " Check the Palindome and inventory before resuming.");
 }
 // A finished bowl is a quest item. Never try to pull it or farm it as a drop.
@@ -58,7 +58,7 @@ string dz_stew_next() {
 boolean dz_stew_cook(item a, item b, item product) {
     if (item_amount(a) < 1 || item_amount(b) < 1 || item_amount(product) > 0)
         dz_stew_stop("Unexpected ingredients for " + product + ".");
-    print("[Don Zombie] Cooking " + a + " + " + b + " for " + product + ".", "blue");
+    auto_log_info("Cooking " + a + " + " + b + " for " + product + ".", "blue");
     autoCraft("cook",1,a,b);
     if (item_amount(product) < 1) dz_stew_stop("Could not confirm cooking " + product + ".");
     return true;
@@ -67,7 +67,7 @@ boolean dz_stew_pull(item it) {
     dz_stew_attempted[it] = true;
     pullXWhenHaveY(it,1,0);
     if (item_amount(it) > 0) return true;
-    print("[Don Zombie] Could not pull " + it + ". Rechecking the recipe.", "blue");
+    auto_log_warning("Could not pull " + it + ". Rechecking the recipe.", "blue");
     return false;
 }
 // Choose the other monster when this fight can already supply one ingredient.
@@ -97,7 +97,7 @@ boolean dz_stew_farm(boolean grove) {
         dz_ingredient_tries = 0;
     }
     if (dz_ingredient_tries >= 8) dz_stew_stop("Eight attempts without " + goal + " at " + place + ".");
-    print("[Don Zombie] Looking for " + goal + " at " + place + " (" + (dz_ingredient_tries+1) + "/8).", "blue");
+    auto_log_info("Looking for " + goal + " at " + place + " (" + (dz_ingredient_tries+1) + "/8).", "blue");
     equipBaseline();
     if (!grove && !autoEquip($slot[acc3],$item[486])) dz_stew_stop("Could not request the Talisman.");
     item club = $item[legendary seal-clubbing club];
@@ -147,7 +147,7 @@ boolean dz_meet_alarm(int stage) {
     visit_url("place.php?whichplace=palindome&action=pal_mrlabel");
     dz_idle();
     if (dz_have_gem()) {
-        print("[Don Zombie] Mr. Alarm gave us the Mega Gem. Ready for Dr. Awkward.", "green");
+        auto_log_info("Mr. Alarm gave us the Mega Gem. Ready for Dr. Awkward.", "green");
         return true;
     }
     if (stage < 3 && internalQuestStatus("questL11Palindome") >= 3) return true;
