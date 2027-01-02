@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install Don Zombie from an existing KoLmafia Autoscend checkout. Python 3, no downloads."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import sys
@@ -865,12 +866,6 @@ void dz_heart_config(string mode) {
         else dz_help();
         return;
     }
-    if (cmd == "medal") {
-        string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
-        if (count(args) == 1 || mode == "on" || mode == "off") dz_medal_config(mode);
-        else dz_help();
-        return;
-    }
     if (cmd == "pistol") {
         string action = count(args) == 2 ? to_lower_case(args[1]) : "";
         if (count(args) == 1 || action == "donated" || action == "off") dz_pistol_config(action);
@@ -959,49 +954,6 @@ void dz_heart_config(string mode) {
     }
 }
 """,
-'dz_medal.ash': r"""// Optional adventuring accessory. Never change Autoscend's shared overrides.
-boolean dz_medal_on() {
-    return get_property("donZ_medalRun") == dz_run_key() && dz_softcore_zombie();
-}
-boolean dz_medal_ready() {
-    item medal = $item[Congressional Medal of Insanity];
-    return (have_equipped(medal) || item_amount(medal) > 0) && auto_can_equip(medal);
-}
-void dz_medal_config(string mode) {
-    if (mode == "on") {
-        if (!dz_softcore_zombie()) abort("[Don Zombie] Enable the medal during a Softcore Zombie Slayer run.");
-        set_property("donZ_medalRun",dz_run_key());
-    } else if (mode == "off") remove_property("donZ_medalRun");
-    item medal = $item[Congressional Medal of Insanity];
-    string state = have_equipped(medal) ? "worn" : item_amount(medal) < 1 ? "not on hand" :
-        dz_medal_ready() ? "in inventory" : "cannot equip yet";
-    print("[Don Zombie] " + medal + " | " + (dz_medal_on() ? "on for this ascension" : "off") + " | " + state);
-}
-
-// Inspect the complete request, including any queued +equip terms. A slot
-// exclusion keeps its current item, so it also consumes one accessory slot.
-string dz_medal_goal(string req) {
-    item medal = $item[Congressional Medal of Insanity];
-    int free = 3;
-    boolean [string] locked;
-    foreach i,part in split_string(req,",") {
-        string term = to_lower_case(dz_trim(part));
-        if (term == "-acc" || term == "-accessory" || term == "-accessories" ||
-            starts_with(term,"+outfit ") || starts_with(term,"outfit ")) return req;
-        if ($strings[-acc1,-acc2,-acc3] contains term) {
-            if (!locked[term]) free--;
-            locked[term] = true;
-        }
-        matcher equipTerm = create_matcher("^([+-]?)equip\\s+(.+)$",term);
-        if (!find(equipTerm)) continue;
-        item it = to_item(group(equipTerm,2));
-        if (it == medal) return req;
-        if (group(equipTerm,1) != "-" && it.to_slot() == $slot[acc1]) free--;
-    }
-    if (free < 1) return req;
-    return req + (req == "" || ends_with(req,",") ? "" : ",") + "+equip " + medal;
-}
-""",
 'dz_ml.ash': r"""// Called through Autoscend's ML provider, never as a general mood or MP burn.
 boolean dz_bath_skip = false;
 // Keep the routine XP pass from adding 30 turns of ML with no minions
@@ -1032,6 +984,41 @@ int dz_bath_cost(int used) {
 }
 int dz_bath_bonus(int level) {
     return min(5 * level,75);
+}
+// Leave long XP buffs off while the Trapper can send us to the Slope.
+// Step 3 means the mountain route has been cleared.
+boolean dz_slope_pending(int level, int trapper) {
+    return level >= 8 && trapper < 3;
+}
+// Autoscend requires more than five expected hits of HP to use Plague Claws.
+// expected_damage already includes current ML. Estimate only the extra attack
+// from a proposed increase, without relying on mitigation of that increase.
+int dz_projected_hit(int hit, int attack, int moxie, int extra) {
+    return max(1,hit) + (extra + 3) / 4 + max(0,attack + extra - moxie) - max(0,attack - moxie);
+}
+boolean dz_ml_risky(location place, int extra) {
+    if (place == $location[none]) return false;
+    foreach foe, rate in appearance_rates(place) {
+        if (rate <= 0 || foe == $monster[none]) continue;
+        int hit = dz_projected_hit(expected_damage(foe),monster_attack(foe),my_buffedstat($stat[Moxie]),extra);
+        if (my_hp() <= 5 * hit) return true;
+    }
+    return false;
+}
+// Only routine leveling backs off here. Preserve dedicated quest and boss MCD settings.
+boolean dz_defensive_ml(location place, boolean questML) {
+    if (questML || $locations[The Boss Bat's Lair,Haert of the Cyrpt,Throne Room] contains place) return false;
+    if (place == $location[The eXtreme Slope]) return true;
+    if (my_mp() == 0 && my_hp() * 4 <= my_maxhp() * 3) return true;
+    return dz_ml_risky(place,max(0,highest_available_mcd() - current_mcd()));
+}
+boolean dz_hold_bath(location place, boolean questML, boolean avoidCombat) {
+    if (dz_skip_routine_bath(place,my_mp(),avoidCombat)) return true;
+    if (questML) return false;
+    if (have_effect($effect[Bloodbathed]) > 0) return true;
+    if (dz_slope_pending(my_level(),internalQuestStatus("questL08Trapper"))) return true;
+    int extra = dz_bath_bonus(my_level()) + max(0,highest_available_mcd() - current_mcd());
+    return dz_ml_risky(place,extra);
 }
 string dz_bath_reason(int level, int used, int daily, int surplus, int duration, int ml, int ceiling, boolean avoid) {
     if (daily <= 0) return "disabled";
@@ -1131,7 +1118,9 @@ void dz_bath_status() {
         + " | Bloodbathed " + have_effect($effect[Bloodbathed]) + " turns | current ML " + monster_level_adjustment()
         + " | bonus +" + dz_bath_bonus(my_level()) + " ML | ceiling " + dz_bath_ceiling());
     print("BCZ source " + dz_bath_source() + " | next cost " + (cost > 0 ? cost+" Muscle substats" : "outside supported range")
-        + " | " + (why == "" ? "available when the route requests ML" : why));
+        + " | " + (why == "" ? "available for explicit quest ML" : why));
+    if (dz_softcore_zombie() && dz_slope_pending(my_level(),internalQuestStatus("questL08Trapper")))
+        print("Routine Blood Bath on hold until you clear the mountain. Existing turns run out naturally.");
 }
 void dz_bath_config(string setting) {
     if (setting != "" && my_id().to_int() <= 0) {
@@ -2177,24 +2166,14 @@ void dz_tests() {
     dz_expect(dz_petasus_goal("item,-equip Pegasus petasus") == "item,-equip Pegasus petasus","named exclusion");
     dz_expect(dz_petasus_goal("item,-equip 12531") == "item,-equip 12531","numeric exclusion");
     dz_expect(dz_petasus_goal("item,-equip beer helmet") == "item,-equip beer helmet," + wings,"unrelated hat exclusion");
-    dz_expect(dz_petasus_goal("item,+equip Congressional Medal of Insanity,-off-hand,1hand") == "item,+equip Congressional Medal of Insanity,-off-hand,1hand," + wings,"preserve medal and pistol protection");
+    dz_expect(dz_petasus_goal("item,+equip The Eternity Codpiece,-off-hand,1hand") == "item,+equip The Eternity Codpiece,-off-hand,1hand," + wings,"preserve Codpiece and pistol protection");
     dz_expect(dz_petasus_goal("cold res 3min,HP") == "cold res 3min,HP","preserve resistance minimum");
     dz_expect(dz_petasus_goal("item, HP 450 min") == "item, HP 450 min","preserve HP minimum");
     dz_expect(dz_petasus_goal("1000spooky res,1000cold res,10hp") == "1000spooky res,1000cold res,10hp","preserve Twin Peak gear");
     dz_expect(dz_petasus_goal("2000Cold Resistance 5max") == "2000Cold Resistance 5max","preserve cold resistance target");
-    string standard = "5item,0.5all res,0.1da 1000max,0.2mp 1000max";
+    string standard = "5item,0.5all res,0.1da 1000max,4hp regen";
     dz_expect(dz_petasus_goal(standard) == standard + "," + wings,"normal weighted goals still prefer the hat");
     dz_expect(!dz_petasus_ready($item[none]),"unrecognized hat unavailable");
-    string pin = "+equip Congressional Medal of Insanity";
-    string gear = "5item,+equip spring shoes,+equip Everfull Dart Holster,-off-hand,1hand";
-    dz_expect(dz_medal_goal(gear) == gear + "," + pin,"available third accessory beside the supply list");
-    dz_expect(dz_medal_goal(gear + "," + pin) == gear + "," + pin,"medal already requested");
-    dz_expect(dz_medal_goal(gear + ",+equip The Eternity Codpiece") == gear + ",+equip The Eternity Codpiece","all three accessories required");
-    dz_expect(dz_medal_goal(gear + ",-acc1") == gear + ",-acc1","fixed accessory and two queued accessories");
-    dz_expect(dz_medal_goal("item,-acc1,-acc2,-acc3") == "item,-acc1,-acc2,-acc3","locked accessory slots");
-    dz_expect(dz_medal_goal("item,-equip congressional medal of insanity") == "item,-equip congressional medal of insanity","explicit medal exclusion");
-    dz_expect(dz_medal_goal("+outfit Frat Warrior Fatigues") == "+outfit Frat Warrior Fatigues","explicit outfit request");
-    dz_expect(dz_medal_goal("item,-equip spring shoes,") == "item,-equip spring shoes," + pin,"negative equipment term");
     dz_expect(dz_ordinary_target($monster[Eldritch Tentacle]) && dz_ordinary_target($monster[eXtreme Orcish snowboarder]),"ordinary melee candidates");
     dz_expect(!dz_ordinary_target($monster[none]) && !dz_ordinary_target($monster[Groar]) && !dz_ordinary_target($monster[shadow slab]),"unknown, boss and Rift guards");
     dz_expect(!dz_ordinary_target(to_monster(1220)) && !dz_ordinary_target(to_monster(1214)) && !dz_ordinary_target(to_monster(1227)),"no extra swing on hunters");
@@ -2218,6 +2197,15 @@ void dz_tests() {
     dz_expect(dz_slope_plan(waiting,false,false,false) == "collect" && dz_slope_plan(waiting,false,true,false) == "winter","normal route without skis");
     dz_expect(dz_slope_plan(dz_window(9,true,"donated"),true,false,false) == "skis","donation releases both poles");
     dz_expect(dz_slope_plan(dz_window(9,true,"waived"),true,true,false) == "skis" && dz_slope_plan(dz_window(9,true,"unlocked"),true,false,true) == "skis","waived and already unlocked");
+    dz_expect(dz_slope_pending(8,0) && dz_slope_pending(9,1) && dz_slope_pending(9,2),"hold XP bath from Trapper through slope");
+    dz_expect(!dz_slope_pending(7,-1) && !dz_slope_pending(9,3) && !dz_slope_pending(11,999),"release XP hold after mountain");
+    dz_expect(dz_projected_hit(8,82,95,0) == 8,"do not count existing ML twice");
+    dz_expect(dz_projected_hit(8,82,95,45) == 52,"blood bath crosses Moxie threshold");
+    dz_expect(dz_projected_hit(8,82,150,45) == 20,"Moxie covers increased attack");
+    dz_expect(dz_projected_hit(8,128,92,4) == 13,"add just the incremental hit when already above Moxie");
+    dz_expect(dz_defensive_ml($location[The eXtreme Slope],false),"reduce existing Slope ML");
+    dz_expect(!dz_defensive_ml($location[Oil Peak],true) && !dz_defensive_ml($location[The Haunted Boiler Room],true),"preserve explicit ML zones");
+    dz_expect(!dz_defensive_ml($location[The Boss Bat's Lair],false),"leave boss MCD alone");
     dz_expect(dz_skip_routine_bath($location[The Goatlet],0,false),"skip routine Blood Bath without a horde");
     dz_expect(dz_skip_routine_bath($location[The eXtreme Slope],5,false),"keep Slope noncombats");
     dz_expect(!dz_skip_routine_bath($location[The Goatlet],5,false) && dz_skip_routine_bath($location[The Goatlet],5,true),"normal ML and noncombat priorities");
@@ -2287,7 +2275,7 @@ void dz_tests() {
     dz_expect(dz_grove_victim($monster[Knight in White Satin],false,true) == $monster[whitesnake],"missing rib only");
     dz_expect(dz_grove_victim(to_monster(1220),false,false) == $monster[none],"never club a deputy");
     dz_expect(dz_grove_victim($monster[white chocolate golem],true,true) == $monster[none],"save charge with both ingredients");
-    print("[Don Zombie] PASS. All 274 offline checks passed.", "green");
+    print("[Don Zombie] PASS. All 275 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -2432,7 +2420,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.14  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.15  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -2442,7 +2430,6 @@ void dz_status() {
     dz_cod_status();
     dz_heart_config("");
     dz_petasus_config("");
-    dz_medal_config("");
     dz_bath_status();
     dz_train_status();
     dz_bells_status();
@@ -2474,7 +2461,6 @@ void dz_help() {
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
     print("don_zombie heartstone [on|off]  -  maintain Ultraheart and Best Pals, save LUCK for clover requests. Default on.");
     print("don_zombie petasus [on|off]  -  prefer an on-hand Pegasus petasus while adventuring. Default on.");
-    print("don_zombie medal [on|off]  -  request an on-hand Congressional Medal for this ascension. Default off.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
     print("don_zombie rift  -  show Rufus and entrance. Add free to attempt free fights now with your current gear.");
     print("don_zombie test  -  offline tests only");
@@ -2900,7 +2886,6 @@ import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_bells.ash>
 import <donz/dz_cod.ash>
-import <donz/dz_medal.ash>
 import <donz/dz_petasus.ash>
 import <donz/dz_finish.ash>
 import <donz/dz_rift.ash>
@@ -2942,6 +2927,9 @@ boolean candyBlock() { return dz_candy_block(); }
     for term in ['statement,0,0,true,true','maximizerStatement,true','to_max, false']:
         arg, args = term.split(',',1)
         equipment=once(equipment,'maximize('+term+')','maximize(dz_gear_max('+arg+'),'+args+')')
+    # The horde is represented by my_mp(), but MP regeneration doesn't restore it.
+    equipment=once(equipment,'if(in_darkGyffte())\n\t{\n\t\tres += ",0.8hp,4hp regen";',
+        'if(in_darkGyffte() || in_zombieSlayer())\n\t{\n\t\tres += ",0.8hp,4hp regen";')
     # Apply adventuring gear preferences without making them a global
     # maximizer goal. Only the final pass carries its request into post_adv.
     equipment=once(equipment,'void equipMaximizedGear()\n{\n\tfinalizeMaximize();',"""void dz_equip_outfit()
@@ -2956,8 +2944,7 @@ void dz_equip_adventure(boolean buffing)
 {
     finalizeMaximize();
     string req = get_property("auto_maximize_current");
-    string goal = dz_medal_on() && dz_medal_ready() ? dz_medal_goal(req) : req;
-    goal = dz_prefer_petasus(goal);
+    string goal = dz_prefer_petasus(req);
     if (goal != req) set_property("auto_maximize_current",goal);
     try {
         dz_equip_outfit();
@@ -3081,6 +3068,10 @@ void equipOverrides()""")
     replace_module(p,'routing',clean_module(routing))
     p='autoscend/quests/level_13.ash'
     tower=read(p)
+    # Limit the inherited Wall of Bones lantern search to the two wood items.
+    tower=once(tower,'foreach lantern in $items[congressional medal of insanity, petrified wood water purifier,',
+                     'foreach lantern in $items[petrified wood water purifier,')
+    tower=span(tower,'\t\tlanterns *= have_equipped($item[congressional medal of insanity])','\t\treturn MLDamageToMonsterMultiplier()', '')
     at='if(get_property("auto_stayInRun").to_boolean())'
     tower=once(tower,at,'''if (in_zombieSlayer()) {
         if (get_property("questL13Final") != "step13")
@@ -3094,12 +3085,32 @@ void equipOverrides()""")
     pre=once(pre,'import<autoscend.ash>','import <don_zombie.ash>')
     pre=once(pre,'\tauto_log_debug("Low max MP detected.", "red");\n','')
     pre=once(pre,'addToMaximize("-1000mana cost, -tie");\n\tequipMaximizedGear();',
-             'addToMaximize("-1000mana cost, -tie");\n\tdz_equip_adventure(true);')
+             'addToMaximize("-tie");\n\tdz_equip_adventure(true);')
+    pre=once(pre,'\tremoveFromMaximize("-1000mana cost");\n\n','')
+    pre=once(pre,'//save some MP while buffing\n\titem[int] beforeBuffs = auto_saveEquipped();',
+             '// Prepare the outfit before applying buffs.')
     pre=once(pre,'\tequipMaximizedGear();','\tdz_equip_adventure(false);')
     pre=once(pre,'preAdvUpdateFamiliar(place);','preAdvUpdateFamiliar(place);\n\tdz_heart_use($effect[none],false);')
+    at='// Act on ML settings'
+    pre=once(pre,at,"""boolean questML = highMLZones contains place;
+    boolean defensiveML = doML && dz_defensive_ml(place,questML);
+    if (defensiveML)
+    {
+        // Reduce controllable ML without spending a remover on Bloodbathed.
+        doML = false;
+        auto_change_mcd(0);
+        addToMaximize(get_property("auto_MLSafetyLimit") == "-1" ? "-1000ml" : "-10ml");
+        if (place == $location[The eXtreme Slope]) addToMaximize("2mox,1hp");
+        auto_log_debug("Backing off routine ML at " + place + " with " + my_hp() +
+            " HP, " + my_mp() + " minions and " + have_effect($effect[Bloodbathed]) + " turns of Bloodbathed.");
+    }
+
+    """+at)
+    pre=once(pre,'if(lowMLZones contains place)\n\t{\n\t\tauto_log_debug(',
+                 'if(defensiveML || lowMLZones contains place)\n\t{\n\t\tauto_log_debug(')
     at='auto_MaxMLToCap(auto_convertDesiredML(150), false);'
-    pre=once(pre,at,'''// Avoid starting a +combat effect when chasing a noncombat.
-        dz_bath_skip = dz_skip_routine_bath(place,my_mp(),
+    pre=once(pre,at,'''// A long XP buff can outlast this zone.
+        dz_bath_skip = dz_hold_bath(place,questML,
             forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0));
         try {
             auto_MaxMLToCap(auto_convertDesiredML(150), false);
@@ -3195,6 +3206,12 @@ def install(s,root,check):
             fp.write(body)
         os.chmod(fp.name,0o644)
         os.replace(fp.name,path)
+    # Leave local edits and symlinks alone during upgrades from older releases.
+    retired = root/'donz/dz_medal.ash'
+    if not retired.is_symlink() and retired.is_file():
+        digest = hashlib.sha256(retired.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
+        if digest == '861e13c424213415db13cc459d752f9882b2bc1958ccb30eed8ec5ed8ba4fb66':
+            retired.unlink()
     print('Don Zombie ready in',root,'|',len(todo),'files written. Original Autoscend files unchanged.')
     print('gCLI   don_zombie test   then   don_zombie status')
 

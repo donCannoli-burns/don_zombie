@@ -253,9 +253,8 @@ boolean auto_pre_adventure()
 		pm_updateThrall(place, false);//maybe dismiss Vampieroghi, maybe bind Spice Ghost or Vermincelli
 	}
 
-	//save some MP while buffing
-	item[int] beforeBuffs = auto_saveEquipped();
-	addToMaximize("-1000mana cost, -tie");
+	// Prepare the outfit before applying buffs.
+	addToMaximize("-tie");
 	dz_equip_adventure(true);
 
 	if(place == $location[The Smut Orc Logging Camp])
@@ -857,7 +856,20 @@ boolean auto_pre_adventure()
 		purgeML = true;
 	}
 
-	// Act on ML settings
+	boolean questML = highMLZones contains place;
+    boolean defensiveML = doML && dz_defensive_ml(place,questML);
+    if (defensiveML)
+    {
+        // Reduce controllable ML without spending a remover on Bloodbathed.
+        doML = false;
+        auto_change_mcd(0);
+        addToMaximize(get_property("auto_MLSafetyLimit") == "-1" ? "-1000ml" : "-10ml");
+        if (place == $location[The eXtreme Slope]) addToMaximize("2mox,1hp");
+        auto_log_debug("Backing off routine ML at " + place + " with " + my_hp() +
+            " HP, " + my_mp() + " minions and " + have_effect($effect[Bloodbathed]) + " turns of Bloodbathed.");
+    }
+
+    // Act on ML settings
 	if(doML)
 	{
 		// Catch when we leave lowMLZone, allow for being "side tracked" by delay burning
@@ -877,8 +889,8 @@ boolean auto_pre_adventure()
 			auto_log_debug("Delaying debuffing Asdon: " + get_property("auto_debuffAsdonDelay"));
 		}
 
-		// Avoid starting a +combat effect when chasing a noncombat.
-        dz_bath_skip = dz_skip_routine_bath(place,my_mp(),
+		// A long XP buff can outlast this zone.
+        dz_bath_skip = dz_hold_bath(place,questML,
             forcedNonCombat || (combatModifier._boolean && combatModifier._int < 0));
         try {
             auto_MaxMLToCap(auto_convertDesiredML(150), false);
@@ -935,8 +947,6 @@ boolean auto_pre_adventure()
 	{
 		januaryToteAcquire($item[Wad Of Used Tape]);
 	}
-
-	removeFromMaximize("-1000mana cost");
 
 	// EQUIP MAXIMIZED GEAR
 	auto_ghost_prep(place);
@@ -997,7 +1007,7 @@ boolean auto_pre_adventure()
 	}
 
 	// Last minute debug logging and a final MCD tweak just in case Maximizer did silly stuff
-	if(lowMLZones contains place)
+	if(defensiveML || lowMLZones contains place)
 	{
 		auto_log_debug("Going into a LOW ML ZONE with ML: " + monster_level_adjustment());
 	}

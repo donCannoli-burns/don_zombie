@@ -35,6 +35,41 @@ int dz_bath_cost(int used) {
 int dz_bath_bonus(int level) {
     return min(5 * level,75);
 }
+// Leave long XP buffs off while the Trapper can send us to the Slope.
+// Step 3 means the mountain route has been cleared.
+boolean dz_slope_pending(int level, int trapper) {
+    return level >= 8 && trapper < 3;
+}
+// Autoscend requires more than five expected hits of HP to use Plague Claws.
+// expected_damage already includes current ML. Estimate only the extra attack
+// from a proposed increase, without relying on mitigation of that increase.
+int dz_projected_hit(int hit, int attack, int moxie, int extra) {
+    return max(1,hit) + (extra + 3) / 4 + max(0,attack + extra - moxie) - max(0,attack - moxie);
+}
+boolean dz_ml_risky(location place, int extra) {
+    if (place == $location[none]) return false;
+    foreach foe, rate in appearance_rates(place) {
+        if (rate <= 0 || foe == $monster[none]) continue;
+        int hit = dz_projected_hit(expected_damage(foe),monster_attack(foe),my_buffedstat($stat[Moxie]),extra);
+        if (my_hp() <= 5 * hit) return true;
+    }
+    return false;
+}
+// Only routine leveling backs off here. Preserve dedicated quest and boss MCD settings.
+boolean dz_defensive_ml(location place, boolean questML) {
+    if (questML || $locations[The Boss Bat's Lair,Haert of the Cyrpt,Throne Room] contains place) return false;
+    if (place == $location[The eXtreme Slope]) return true;
+    if (my_mp() == 0 && my_hp() * 4 <= my_maxhp() * 3) return true;
+    return dz_ml_risky(place,max(0,highest_available_mcd() - current_mcd()));
+}
+boolean dz_hold_bath(location place, boolean questML, boolean avoidCombat) {
+    if (dz_skip_routine_bath(place,my_mp(),avoidCombat)) return true;
+    if (questML) return false;
+    if (have_effect($effect[Bloodbathed]) > 0) return true;
+    if (dz_slope_pending(my_level(),internalQuestStatus("questL08Trapper"))) return true;
+    int extra = dz_bath_bonus(my_level()) + max(0,highest_available_mcd() - current_mcd());
+    return dz_ml_risky(place,extra);
+}
 string dz_bath_reason(int level, int used, int daily, int surplus, int duration, int ml, int ceiling, boolean avoid) {
     if (daily <= 0) return "disabled";
     if (duration > 0) return "already active";
@@ -133,7 +168,9 @@ void dz_bath_status() {
         + " | Bloodbathed " + have_effect($effect[Bloodbathed]) + " turns | current ML " + monster_level_adjustment()
         + " | bonus +" + dz_bath_bonus(my_level()) + " ML | ceiling " + dz_bath_ceiling());
     print("BCZ source " + dz_bath_source() + " | next cost " + (cost > 0 ? cost+" Muscle substats" : "outside supported range")
-        + " | " + (why == "" ? "available when the route requests ML" : why));
+        + " | " + (why == "" ? "available for explicit quest ML" : why));
+    if (dz_softcore_zombie() && dz_slope_pending(my_level(),internalQuestStatus("questL08Trapper")))
+        print("Routine Blood Bath on hold until you clear the mountain. Existing turns run out naturally.");
 }
 void dz_bath_config(string setting) {
     if (setting != "" && my_id().to_int() <= 0) {

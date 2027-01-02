@@ -102,7 +102,7 @@ Coordinate the boss fight with your clan. Don Zombie leaves dungeon access, comb
 
 Before turn 60 on day one, Don Zombie checks storage for a mafia thumb ring, replica bat-oomerang, etched hourglass and Buddy Bjorn, in that order. It skips gear you already have on hand or equipped and stops after three pulls or when ten pulls remain. The smut orc keepsake box for the bridge, quest items, consumption and bedtime can all use the remaining pulls. The standard Ronin pull helpers use items already in storage.
 
-The route prioritizes Insatiable Hunger, Plague Claws and Ravenous Pounce before finishing the Anger and Master trees. If you own any of the gear below, you can tune the route before your next run.
+The route prioritizes Insatiable Hunger, Plague Claws and Ravenous Pounce before finishing the Anger and Master trees. The default outfit favors HP and HP regeneration. KoLmafia shows your horde in the MP field, but MP regeneration won’t replenish it.
 
 ### Palindome and the Mega Gem
 
@@ -151,14 +151,6 @@ The preference applies when dressing for adventures, including free fights. Requ
 
 Run `don_zombie petasus` to check availability without changing gear. If KoLmafia doesn’t recognize the hat, update KoLmafia. Use `don_zombie petasus off` to remove the bonus or `don_zombie petasus on` to restore it. This setting carries over between ascensions for that character. With the bonus off, the Maximizer can still choose the hat on its own.
 
-### Congressional Medal of Insanity
-
-If the Maximizer keeps taking off your medal, run `don_zombie medal on` before resuming. Don Zombie will request it when dressing for adventures, including free tentacle fights. Bring the medal yourself. This setting never buys or pulls one.
-
-The medal needs a free accessory slot. Required gear, locked slots and explicit exclusions take priority. Special outfits, stat checks and pajamas can still change your accessories. Use `don_zombie medal` to check the setting and see whether the medal is worn, available or missing.
-
-Use `don_zombie medal off` to release the request. It also expires at your next ascension and leaves Autoscend’s accessory overrides alone.
-
 ### Workshed
 
 With automatic selection, an empty workshed gets the **model train set** first. If you don’t have a usable train in inventory, Don Zombie looks for **Hell’s Bell Choir** before leaving the remaining choices to Autoscend. An explicit `auto_workshed` setting takes priority. Don Zombie never buys, pulls or unboxes either item.
@@ -187,7 +179,7 @@ The mode persists in `donZ_trainMode` and takes effect when you run. Both `off` 
 
 An ordinary food drop can replace a pending hunter brain. A track change locks the layout for **40 train advances**. While protecting a hunter drop, the route favors available quests with no ordinary food drops, even if you’ve eaten the original brain. It adds no filler fights. Timing depends on wanderers and other drops, so triples are never guaranteed. Two copies and one triple describe **three brains total** from that sequence.
 
-### Blood Bath
+### Monster Level and Blood Bath
 
 When Autoscend requests more Monster Level (ML), Don Zombie can cast [BCZ: Blood Bath](https://wiki.kingdomofloathing.com/BCZ:_Blood_Bath) using a blood cubic zirconia in inventory, equipped or mounted in an available Codpiece. It restores any borrowed accessory slot and leaves the supply list alone.
 
@@ -197,7 +189,11 @@ For 30 adventures, Bloodbathed gives +5 ML per level (up to +75), +100% weapon d
 - `don_zombie ml auto` restores the default cap of three casts per day. Use `don_zombie ml 2` to set a different cap from 0 to 5.
 - `don_zombie ml off` prevents new casts. Any active effect runs its course.
 
-The cap persists in `donZ_bczMaxCasts`. Manual casts count toward it. The script protects your current level and checks the requested target and `auto_MLSafetyLimit` (default 150) before casting. It skips routine casts while seeking noncombats, on the eXtreme Slope or when your horde is empty. A forced noncombat blocks even an explicit quest request for high ML.
+The daily cap persists in `donZ_bczMaxCasts` and includes manual casts. Don Zombie protects your current level and checks the ML target and `auto_MLSafetyLimit` before casting. A queued forced noncombat blocks even an explicit quest request for high ML.
+
+For routine leveling, Don Zombie skips Blood Bath when your horde is empty, when you want noncombats, or when the projected damage from five hits could exhaust your HP. From level 8 until you clear the mountain, it also holds off on routine casts so a 30-turn buff from the Goatlet won’t follow you onto the eXtreme Slope.
+
+On the Slope, Don Zombie sets the Mind Control Device to zero and favors lower-ML gear. It also backs off optional ML in ordinary fights when HP is low and the horde is empty, or when five estimated hits look unsafe. An existing Bloodbathed effect runs out naturally. The Tavern, Defiled Cranny, Oil Peak and Haunted Boiler Room keep their quest-specific ML plans.
 
 ### Optional Shadow Rifts
 

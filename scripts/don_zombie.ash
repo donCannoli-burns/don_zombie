@@ -22,7 +22,6 @@ import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
 import <donz/dz_bells.ash>
 import <donz/dz_cod.ash>
-import <donz/dz_medal.ash>
 import <donz/dz_petasus.ash>
 import <donz/dz_finish.ash>
 import <donz/dz_rift.ash>
@@ -2361,12 +2360,6 @@ void main(string... raw) {
     if (cmd == "petasus") {
         string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
         if (count(args) == 1 || mode == "on" || mode == "off") dz_petasus_config(mode);
-        else dz_help();
-        return;
-    }
-    if (cmd == "medal") {
-        string mode = count(args) == 2 ? to_lower_case(args[1]) : "";
-        if (count(args) == 1 || mode == "on" || mode == "off") dz_medal_config(mode);
         else dz_help();
         return;
     }

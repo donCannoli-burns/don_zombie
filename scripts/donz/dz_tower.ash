@@ -1448,7 +1448,7 @@ boolean L13_towerNSTowerBones()
 		addToMaximize("+equip "+$item[big hot pepper]);
 	}
 	
-	foreach lantern in $items[congressional medal of insanity, petrified wood water purifier, petrified wood wizard's pouch]
+	foreach lantern in $items[petrified wood water purifier, petrified wood wizard's pouch]
 	{
 		acquireOrPull(lantern);
 		if (possessEquipment(lantern))
@@ -1472,7 +1472,6 @@ boolean L13_towerNSTowerBones()
 	{
 		float base = ceil((numeric_modifier("Spell Damage Percent")/100.0)*(60 + numeric_modifier("Spell Damage") + max(numeric_modifier("Hot Spell Damage"),numeric_modifier("Cold Spell Damage")) + 0.4*my_buffedstat($stat[mysticality])));
 		float lanterns = have_equipped($item[big hot pepper]) ? 2.0 : 1.0;
-		lanterns *= have_equipped($item[congressional medal of insanity]) ? 3.0 : 1.0; // can be x3 or 4x, we need the minimum
 		return MLDamageToMonsterMultiplier() * lanterns * base;
 	}
 	

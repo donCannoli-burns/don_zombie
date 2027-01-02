@@ -537,7 +537,7 @@ string defaultMaximizeStatement()
 		res += ",mox";
 	}
 
-	if(in_darkGyffte())
+	if(in_darkGyffte() || in_zombieSlayer())
 	{
 		res += ",0.8hp,4hp regen";
 	}
@@ -1166,8 +1166,7 @@ void dz_equip_adventure(boolean buffing)
 {
     finalizeMaximize();
     string req = get_property("auto_maximize_current");
-    string goal = dz_medal_on() && dz_medal_ready() ? dz_medal_goal(req) : req;
-    goal = dz_prefer_petasus(goal);
+    string goal = dz_prefer_petasus(req);
     if (goal != req) set_property("auto_maximize_current",goal);
     try {
         dz_equip_outfit();
