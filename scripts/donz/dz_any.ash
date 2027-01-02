@@ -900,6 +900,7 @@ item LX_getDesiredWorkshed(){
 	}
 }
 
+boolean dz_reported_empty_shed = false;
 boolean LX_setWorkshed(){
 	item desiredShed = LX_getDesiredWorkshed();
 	item existingShed = get_workshed();
@@ -961,7 +962,10 @@ boolean LX_setWorkshed(){
 				auto_log_info("Installed your portable mayo clinic");
 				return true;
 			}
-			auto_log_warning("Unable to find workshed to install");
+			if (!dz_reported_empty_shed) {
+                auto_log_info("No usable workshed item found. Continuing without one.");
+                dz_reported_empty_shed = true;
+            }
 			return false;
 		}
 		//once we have enough fasteners and only if we are currently using the model train set

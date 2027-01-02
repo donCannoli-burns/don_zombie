@@ -9,6 +9,91 @@ import tempfile
 # Local adaptation of loathers/autoscend. CC BY-NC-SA 4.0.
 # https://github.com/loathers/autoscend | https://creativecommons.org/licenses/by-nc-sa/4.0/
 SRC = {
+'dz_bells.ash': r"""// The fallback uses only the unboxed workshed item. Keep older Mafia builds loadable.
+item dz_choir() { return to_item(12397); }
+string dz_bells_mode() {
+    string mode = get_property("donZ_bellsMode");
+    return mode == "" || mode == "auto" ? "auto" : "off";
+}
+string dz_bells_plan(string mode, string shed, boolean enabled, item installed, boolean used, boolean train, boolean choir) {
+    if (!enabled) return "disabled";
+    if (mode != "auto" && mode != "brains") return "train mode " + mode;
+    if (shed != "" && to_lower_case(dz_trim(shed)) != "auto") return "auto_workshed = " + shed;
+    if (installed != $item[none]) return to_int(installed) == 12397 ? "tune" : "keeping " + installed;
+    if (used) return "workshed change already used";
+    if (train) return "train takes priority";
+    return choir ? "install" : "no usable Choir in inventory";
+}
+string dz_bells_action() {
+    item choir = dz_choir();
+    if (choir == $item[none]) return "update KoLmafia for Choir support";
+    if (!have_workshed()) return "workshed unavailable";
+    return dz_bells_plan(dz_train_mode(),get_property("auto_workshed"),dz_bells_mode() == "auto",
+        get_workshed(),get_property("_workshedItemUsed").to_boolean(),canSetWorkshed($item[model train set]),canSetWorkshed(choir));
+}
+boolean dz_bells_muscle(string bits) {
+    return find(create_matcher("^0001[01]{3}$",bits));
+}
+void dz_bells_status() {
+    string info = "Hell's Bell Choir | " + dz_bells_mode();
+    if (my_id().to_int() > 0) {
+        string plan = dz_bells_action();
+        boolean installed = get_workshed() != $item[none] && get_workshed() == dz_choir();
+        if (installed) info += dz_bells_muscle(get_property("hellsBellChoirBells")) ? " | Muscle active" : " | installed";
+        else if (dz_choir() != $item[none] && item_amount(dz_choir()) > 0) info += " | in inventory";
+        if (plan == "install") plan = "install and select Muscle on run";
+        if (plan == "tune") plan = "keep Muscle selected on run";
+        info += " | " + plan;
+    }
+    print(info);
+}
+// Choice 1643 stores the passive in the upper four bits and the demon in the low three.
+int dz_bells_value(string page) {
+    matcher value = create_matcher('<div id="hb" data-value="([0-9]{1,3})"',page);
+    if (!find(value)) return -1;
+    int n = to_int(group(value,1));
+    return n < 128 ? n : -1;
+}
+int dz_bells_target(int current) {
+    return current < 0 || current > 127 ? -1 : 8 + current % 8;
+}
+void dz_idle();
+int dz_bells_read() {
+    string page = visit_url("campground.php?action=workshed");
+    if (!handling_choice() || last_choice() != 1643 || get_workshed() != dz_choir())
+        abort("[Don Zombie] Expected Hell's Bell Choir controls. Check the workshed in relay.");
+    return dz_bells_value(page);
+}
+void dz_bells_setup() {
+    if (!dz_softcore_zombie()) return;
+    string plan = dz_bells_action();
+    if (plan != "install" && plan != "tune") return;
+    if (plan == "tune" && dz_bells_muscle(get_property("hellsBellChoirBells"))) return;
+    dz_guard();
+    dz_idle();
+    if (plan == "install") {
+        print("[Don Zombie] No train available. Installing Hell's Bell Choir for Muscle.", "blue");
+        if (!use(1,dz_choir()) || get_workshed() != dz_choir())
+            abort("[Don Zombie] Could not confirm Choir installation. Check your workshed before resuming.");
+        dz_idle();
+    }
+    // Read the current demon from the game before changing the passive, even on a fresh install.
+    int current = dz_bells_read();
+    int target = dz_bells_target(current);
+    if (target >= 0 && current != target) {
+        run_choice(1,"bells=" + target);
+        if (handling_choice() && last_choice() == 1643) visit_url("main.php");
+        dz_idle();
+        // Mafia can record the submitted value even on rejection. Verify the server's value.
+        current = dz_bells_read();
+    }
+    visit_url("main.php");
+    dz_idle();
+    if (target < 0 || current != target || !dz_bells_muscle(get_property("hellsBellChoirBells")))
+        abort("[Don Zombie] Could not confirm Muscle on Hell's Bell Choir. Check it in relay or use don_zombie bells off.");
+    print("[Don Zombie] Hell's Bell Choir confirmed | Muscle substats | demon selection preserved", "green");
+}
+""",
 'dz_candy.ash': r"""// Counting free fights must never open the town map. KoLmafia tracks
 // unvisited dark houses as uppercase D and marks a selection before reply.
 boolean dz_block_valid(string block) {
@@ -682,6 +767,13 @@ boolean dz_close_finish(string state, string actions, int id, int round, int hp)
         else dz_help();
         return;
     }
+    if (cmd == "bells") {
+        if (count(args) == 2 && ($strings[auto,off] contains to_lower_case(args[1])))
+            set_property("donZ_bellsMode",to_lower_case(args[1]));
+        else if (count(args) != 1) { dz_help(); return; }
+        dz_bells_status();
+        return;
+    }
     if (cmd == "train" && count(args) <= 2) {
         dz_train_config(count(args) == 2 ? to_lower_case(args[1]) : "");
         return;
@@ -1030,6 +1122,7 @@ void dz_preflight() {
     print("Sheriff | " + (clan > 0 ? get_clan_name()+" (#"+clan+")" : "no clan") +
         " | VIP key " + (key ? "yes" : "missing") + " | prop picks used today " + get_property("_photoBoothEquipment").to_int()+"/3");
     if (clan > 0 && key) print("Photo booth | " + ((get_clan_lounge() contains $item[photo booth sized crate]) ? "installed" : "not detected"));
+    dz_bells_status();
     print("Workshed | " + get_workshed() + " | train mode " + dz_train_mode() + " | Blood Bath cap " + dz_bath_limit(get_property("donZ_bczMaxCasts")) + "/day");
     foreach gem in $items[blood cubic zirconia,Peridot of Peril,Heartstone] {
         boolean mounted = auto_isInEternityCodpiece(gem);
@@ -1705,7 +1798,24 @@ void dz_tests() {
     progress["L11MacGuffin"] = "started";
     progress["M20Necklace"] = "finished";
     dz_expect(dz_completed_council(progress) == "Mosquito larva, Cyrpt, Trapper","only confirmed Council completions");
-    print("[Don Zombie] PASS. All 199 offline checks passed.", "green");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[none],false,false,true) == "install","Choir without train");
+    dz_expect(dz_bells_plan("brains","",true,$item[none],false,false,true) == "install","no train in brains mode");
+    dz_expect(dz_bells_plan("auto","AUTO",true,$item[none],false,true,true) != "install","train wins when both available");
+    dz_expect(dz_bells_plan("auto","",true,$item[none],false,false,false) != "install","no usable Choir");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[none],true,false,true) != "install","daily change used");
+    dz_expect(dz_bells_plan("auto","cmc",true,$item[none],false,false,true) != "install","respect explicit workshed");
+    dz_expect(dz_bells_plan("auto","train",true,$item[none],false,false,true) != "install","respect explicit train");
+    dz_expect(dz_bells_plan("auto","auto",false,$item[none],false,false,true) != "install","Choir disabled");
+    dz_expect(dz_bells_plan("stock","auto",true,$item[none],false,false,true) != "install","stock workshed selection");
+    dz_expect(dz_bells_plan("off","auto",true,$item[none],false,false,true) != "install","no setup in train off");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[model train set],false,false,true) == "keeping model train set","keep installed train");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[cold medicine cabinet],false,false,true) != "install","keep occupied shed");
+    dz_expect(dz_choir() == $item[none] || dz_bells_plan("auto","auto",true,dz_choir(),true,false,false) == "tune","existing Choir can tune after a swap");
+    dz_expect(dz_bells_muscle("0001000") && dz_bells_muscle("0001111") && !dz_bells_muscle("0001") && !dz_bells_muscle("0011000"),"recognize Muscle only");
+    dz_expect(dz_bells_value('<div id="hb" data-value="125">') == 125 && dz_bells_target(125) == 13,"preserve selected demon");
+    dz_expect(dz_bells_target(0) == 8 && dz_bells_target(15) == 15,"silent demon and active Muscle");
+    dz_expect(dz_bells_target(dz_bells_value("missing")) == -1 && dz_bells_value('<div id="hb" data-value="128">') == -1,"reject unreadable Choir settings");
+    print("[Don Zombie] PASS. All 216 offline checks passed.", "green");
 }
 """,
 'dz_tools.ash': r"""// User-facing tools. Setup always borrows from the character's current clan.
@@ -1850,7 +1960,7 @@ void dz_organ_status() {
 void dz_war_status();
 void dz_quest_status();
 void dz_status() {
-    print("Don Zombie 1.4.10  |  Softcore Zombie Slayer + clan photo booth", "blue");
+    print("Don Zombie 1.4.11  |  Softcore Zombie Slayer + clan photo booth", "blue");
     print(my_name() + " | " + my_path() + " | level " + my_level() + " | day " + my_daycount() + " | turns " + my_turncount() + (my_path() == $path[Zombie Slayer] ? "" : " | adventures " + my_adventures()));
     if (my_id().to_int() > 0) print("Clan " + get_clan_name() + " (#" + get_clan_id() + ") | autoattack " + get_auto_attack() + " | pulls " + pulls_remaining());
     dz_organ_status();
@@ -1861,6 +1971,7 @@ void dz_status() {
     dz_medal_config("");
     dz_bath_status();
     dz_train_status();
+    dz_bells_status();
     print("Props used " + get_property("_photoBoothEquipment").to_int() + "/3 | effects used " + get_property("_photoBoothEffects").to_int() + "/3 | list " + (dz_armed() ? "equipped" : (dz_have_list() ? "in inventory" : "absent")));
     dz_pistol_config("");
     if (dz_current()) {
@@ -1885,6 +1996,7 @@ void dz_help() {
     print("don_zombie retry  -  after a confirmed escape or loss, re-arm this ascension. No adventures.");
     print("don_zombie pistol [donated|off]  -  show, declare or clear a manual donation. Expires at rollover or ascension.");
     print("don_zombie waive  -  permanently skip the remaining pistol check this ascension. No adventures.");
+    print("don_zombie bells [auto|off]  -  show or set the Hell's Bell Choir fallback for Muscle. Default auto.");
     print("don_zombie train [auto|brains|stock|off]  -  show or set the Diner plan.");
     print("don_zombie medal [on|off]  -  request an on-hand Congressional Medal for this ascension. Default off.");
     print("don_zombie ml [auto|off|0-5]  -  show or set the daily Blood Bath limit. Default 3.");
@@ -2309,6 +2421,7 @@ import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
+import <donz/dz_bells.ash>
 import <donz/dz_cod.ash>
 import <donz/dz_medal.ash>
 import <donz/dz_finish.ash>
@@ -2331,6 +2444,11 @@ import <donz/dz_tests.ash>''')
 boolean candyBlock() { return dz_candy_block(); }
 
 ''')
+    quests=once(quests,'boolean LX_setWorkshed(){','boolean dz_reported_empty_shed = false;\nboolean LX_setWorkshed(){')
+    quests=once(quests,'auto_log_warning("Unable to find workshed to install");','''if (!dz_reported_empty_shed) {
+                auto_log_info("No usable workshed item found. Continuing without one.");
+                dz_reported_empty_shed = true;
+            }''')
     replace_module(p,'any','\n'.join((line[1:] if line.startswith(' \t') else line).rstrip() for line in quests.splitlines()).rstrip()+'\n')
     p='autoscend/auto_equipment.ash'
     equipment=read(p)
@@ -2544,6 +2662,7 @@ void equipOverrides()""")
     main=once(main,'while(zataraClanmate());','// Skip the optional clan-hopping fortune consult.')
     main=once(main,'initializeDay(my_daycount());','''dz_guard();
     dz_booth();
+    dz_bells_setup();
     initializeDay(my_daycount());''')
     main=once(main,'boolean doTasks()\n{','''boolean doTasks()
 {

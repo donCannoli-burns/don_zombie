@@ -19,6 +19,7 @@ import <donz/dz_core.ash>
 import <donz/dz_ml.ash>
 import <donz/dz_diner.ash>
 import <donz/dz_train.ash>
+import <donz/dz_bells.ash>
 import <donz/dz_cod.ash>
 import <donz/dz_medal.ash>
 import <donz/dz_finish.ash>
@@ -2266,6 +2267,7 @@ void auto_begin()
 	resetMaximize(); // initializeDay calls equipBaseline for some reason so this is needed until it is refactored.
 	dz_guard();
     dz_booth();
+    dz_bells_setup();
     initializeDay(my_daycount());
 	handlePulls(my_daycount());
 
@@ -2375,6 +2377,13 @@ void main(string... raw) {
         if (count(args) == 1) dz_rift_status();
         else if (count(args) == 2 && to_lower_case(args[1]) == "free") dz_rift_free();
         else dz_help();
+        return;
+    }
+    if (cmd == "bells") {
+        if (count(args) == 2 && ($strings[auto,off] contains to_lower_case(args[1])))
+            set_property("donZ_bellsMode",to_lower_case(args[1]));
+        else if (count(args) != 1) { dz_help(); return; }
+        dz_bells_status();
         return;
     }
     if (cmd == "train" && count(args) <= 2) {

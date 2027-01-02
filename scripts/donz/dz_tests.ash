@@ -286,5 +286,22 @@ void dz_tests() {
     progress["L11MacGuffin"] = "started";
     progress["M20Necklace"] = "finished";
     dz_expect(dz_completed_council(progress) == "Mosquito larva, Cyrpt, Trapper","only confirmed Council completions");
-    print("[Don Zombie] PASS. All 199 offline checks passed.", "green");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[none],false,false,true) == "install","Choir without train");
+    dz_expect(dz_bells_plan("brains","",true,$item[none],false,false,true) == "install","no train in brains mode");
+    dz_expect(dz_bells_plan("auto","AUTO",true,$item[none],false,true,true) != "install","train wins when both available");
+    dz_expect(dz_bells_plan("auto","",true,$item[none],false,false,false) != "install","no usable Choir");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[none],true,false,true) != "install","daily change used");
+    dz_expect(dz_bells_plan("auto","cmc",true,$item[none],false,false,true) != "install","respect explicit workshed");
+    dz_expect(dz_bells_plan("auto","train",true,$item[none],false,false,true) != "install","respect explicit train");
+    dz_expect(dz_bells_plan("auto","auto",false,$item[none],false,false,true) != "install","Choir disabled");
+    dz_expect(dz_bells_plan("stock","auto",true,$item[none],false,false,true) != "install","stock workshed selection");
+    dz_expect(dz_bells_plan("off","auto",true,$item[none],false,false,true) != "install","no setup in train off");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[model train set],false,false,true) == "keeping model train set","keep installed train");
+    dz_expect(dz_bells_plan("auto","auto",true,$item[cold medicine cabinet],false,false,true) != "install","keep occupied shed");
+    dz_expect(dz_choir() == $item[none] || dz_bells_plan("auto","auto",true,dz_choir(),true,false,false) == "tune","existing Choir can tune after a swap");
+    dz_expect(dz_bells_muscle("0001000") && dz_bells_muscle("0001111") && !dz_bells_muscle("0001") && !dz_bells_muscle("0011000"),"recognize Muscle only");
+    dz_expect(dz_bells_value('<div id="hb" data-value="125">') == 125 && dz_bells_target(125) == 13,"preserve selected demon");
+    dz_expect(dz_bells_target(0) == 8 && dz_bells_target(15) == 15,"silent demon and active Muscle");
+    dz_expect(dz_bells_target(dz_bells_value("missing")) == -1 && dz_bells_value('<div id="hb" data-value="128">') == -1,"reject unreadable Choir settings");
+    print("[Don Zombie] PASS. All 216 offline checks passed.", "green");
 }

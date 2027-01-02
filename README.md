@@ -115,7 +115,7 @@ Five massive gemstones are a good default because they improve item drops across
 | `don_zombie prep cold` | 3 massive gemstones, 2 glacial sapphires | +30% item drops, +4 cold resistance |
 | `don_zombie prep init` | 3 massive gemstones, 2 big bumboozer marbles | +30% item drops, +22% initiative |
 
-Append `sim` to preview any preset without changing gear, as in `don_zombie prep pool sim`. The preview shows the proposed sockets alongside an accessory simulation using your **current** gems and effects. It also checks the clan, booth, train, Blood Bath settings and potential pulls.
+Append `sim` to preview any preset without changing gear, as in `don_zombie prep pool sim`. The preview shows the proposed sockets alongside an accessory simulation using your **current** gems and effects. It also checks the clan, booth, workshed, Blood Bath settings and potential pulls.
 
 To load a preset, free the king and finish any open encounters first. Have the Codpiece in inventory or equipped, and the gems in inventory or already mounted. Prep keeps matching sockets, reports shortages and uses available substitutes. **Blood cubic zirconia, Peridot of Peril and Heartstone are free pulls.** Prep returns mounted copies to inventory so you can bring them separately.
 
@@ -129,7 +129,19 @@ The medal needs a free accessory slot. Required gear, locked slots and explicit 
 
 Use `don_zombie medal off` to release the request. It also expires at your next ascension and leaves Autoscend’s accessory overrides alone.
 
-### Model train set
+### Workshed
+
+With automatic selection, an empty workshed gets the **model train set** first. If you don’t have a usable train in inventory, Don Zombie looks for **Hell’s Bell Choir** before leaving the remaining choices to Autoscend. An explicit `auto_workshed` setting takes priority. Don Zombie never buys, pulls or unboxes either item.
+
+#### Hell’s Bell Choir
+
+Leave the unboxed Choir in inventory or install it yourself. With `train auto` or `train brains`, Don Zombie checks the Choir when you start or resume a run, before the daily free fights. It installs one only if the shed is empty and the daily change is available. It can also tune an installed Choir if you’ve already used that change.
+
+Don Zombie selects **Muscle substats** and keeps your demon selection. It checks the result in the workshed before continuing. If it can’t confirm the setting, check the Choir in the relay browser or disable the fallback to resume.
+
+Use `don_zombie bells` to see the current plan without changing anything. Use `don_zombie bells off` to manage the Choir yourself and `don_zombie bells auto` to restore the default. The setting persists per character. Neither command changes the workshed immediately.
+
+#### Model train set
 
 For up to **three hunter brains** from one hunter, aim for the hunter fight on Coal Hopper and the next combat on Trackside Diner. The hunter drops one brain and the powered Diner can copy it twice. An earlier drop can also work if no other eligible food replaces it. The planner targets hunter brains for their skill points. It treats boss brains as food only.
 
@@ -141,7 +153,7 @@ For up to **three hunter brains** from one hunter, aim for the hunter fight on C
 | `don_zombie train off` | Leave the track and quest order alone. Prevent automatic installation or replacement of a train. |
 | `don_zombie train stock` | Use Autoscend’s workshed, track and routing decisions. |
 
-The mode persists in `donZ_trainMode` and takes effect when you run. An explicit `auto_workshed` choice takes priority. With automatic workshed selection, Autoscend can install an available train in an empty shed. Don Zombie never buys or pulls a train.
+The mode persists in `donZ_trainMode` and takes effect when you run. Both `off` and `stock` disable Don Zombie’s Choir fallback.
 
 An ordinary food drop can replace a pending hunter brain. A track change locks the layout for **40 train advances**. While protecting a hunter drop, the route favors available quests with no ordinary food drops, even if you’ve eaten the original brain. It adds no filler fights. Timing depends on wanderers and other drops, so triples are never guaranteed. Two copies and one triple describe **three brains total** from that sequence.
 
